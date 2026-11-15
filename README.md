@@ -1,13 +1,13 @@
 # Umi Plugin
 
 > 一套源码，两个插件宿主：**Umi Claw**（Electron AI 工作台）与 **DeepSeek Harness**（DSH，Cordis 插件化 Agent Harness）。
-> 状态：早期仓库（2026-11-15 起）。当前只有文档与骨架；首个插件在路线图中，脚手架随首个插件落地。
+> 状态：早期仓库（2026-11-15 起）。**当前只有文档，脚手架随首个插件落地（README/AGENTS 里的 `npm run build` / `pack:umi` / `npm test` 等命令尚不可执行）**。
 
 ---
 
 ## 这是什么
 
-`umi_plugin` 是一个**跨宿主插件集合**：同一个插件包既产出 Umi Claw 的签名 `.umi-plugin`，也产出 DSH 可安装的 Cordis bundle。
+`umi_plugin` 是一个**跨宿主插件集合**：**同一份源码/同一个插件项目**，产出两个独立发布物——Umi Claw 的签名 `.umi-plugin` 与 DSH 可安装的 Cordis bundle。
 
 为什么值得这么做：
 
@@ -50,8 +50,8 @@ packages/<id>/
 ├── gateway/                   # 可选：本地 OpenAI 兼容网关（provider 类插件）
 ├── adapters/
 │   ├── umi/                   # Umi Claw 壳：main.js + activate(ctx) + 9 项能力 → HostPorts
-│   └── dsh/                   # DSH 壳：index.js(apply) + client.js + cordis.patch.yml
-├── tools/                     # 生成器：contracts → dist/umi/plugin.json、dist/dsh/package.json+patch
+│   └── dsh/                   # DSH 壳：index.js(apply) + client.js（cordis.patch.yml 由 tools 生成）
+├── tools/                     # 生成器：contracts → dist/umi/plugin.json、dist/dsh/{package.json,patch}
 ├── test/                      # fake HostPorts 单测 + 两宿主契约测试
 └── README.md
 ```
@@ -65,7 +65,8 @@ dist/dsh/    # package.json + cordis.patch.yml + index.js + client.js + locale/i
 
 - **core 只依赖注入的 `HostPorts`**：不 import `electron`、`@deepseek-ai/*` 的运行时值，也不 import `@umi/plugin-sdk` 的值；两个 adapter 负责把宿主能力翻译成 HostPorts，缺能力就降级关掉对应 feature，而不是抛错。
 - **中立 manifest 生成两份清单**：`contracts/plugin.manifest.json` 是唯一真源，`tools/` 产出 Umi `plugin.json` 与 DSH `package.json` / `cordis.patch.yml`；**禁止手写两份清单**（必然漂移）。
-- **配置 schema 同源**：JSON Schema 子集既是 Umi `configSchema` 也是 DSH `Config` 的来源；密钥字段标 `x-secret`，分别落 `ctx.secrets` / DSH credentials，不进普通 config。
+- **DSH 包必须带 `exports`**：`exports` 至少覆盖 `.`、`./locale/*.json`、`./icon`；有 UI 时加 `./client` 并在 `dsh.client` 声明 `platform`/`inject`/`immediately`，否则 client 半身加载不到。`cordis.patch.yml` 是生成物（不是作者手写模板）。
+- **配置 schema 需要映射**：JSON Schema 子集是 Umi `configSchema` 与文档/权限的契约源；DSH 的 `Config` 是 **Schemastery**，由生成器显式映射（不是直接同源）；密钥字段标 `x-secret`，分别落 `ctx.secrets` / DSH credentials，不进普通 config。
 - **共享层优先**：SKILL.md、MCP server、OpenAI 兼容网关、工作流/prompt 定义、测试 fixtures 都可两边复用；工具实现只写一遍，注册各写一遍。
 - **分叉层明确**：包格式、`activate(ctx)` vs `apply(ctx)`、能力访问、工具/命令注册、UI（DSH client vs Umi headless）、签名/信任、存储/通知、版本线。
 - **skill-first**：调研里反复出现“插件带 skill”的交付形态（genui / modlens / approval-llm）。双宿主的第一交付可以先只出 `skill/`（不需要任何宿主 API），验证有价值后再加两个 adapter。
@@ -83,28 +84,40 @@ dist/dsh/    # package.json + cordis.patch.yml + index.js + client.js + locale/i
 | 本地持久化 | `ctx.services.kv` / `ctx.services.db`（参数化 CRUD） | 用 inspection 找到的宿主存储服务；不要自建旁路文件 |
 | 配置 | `configSchema` + 宿主设置页；子进程拿到启动时快照（改配置由宿主重启生效） | 插件 `Config` + `cordis.patch.yml` 的 `config` 层；`Config.listConfigs` 可查 |
 | 用户可见 UI | ❌ 第三方 v1 无 UI；只有通知 + 设置页 | ✅ `client.js` 注册 slot（React、主题 token、locale） |
-| 手动触发/工具 | `registerIpc('run', ...)` → `plugin:<id>:run`；宿主管理页「运行一次」 | 注册 agent 工具 / 命令 / UI 动作 |
-| 工具（模型可调用） | ❌ 第三方 v1 无 `tools.register`；只能经 MCP / OpenClaw 原生 hook / 宿主扩展 | `ctx.tools.register(defineTool)`（受限 JSON Schema 参数 + 结构化输出） |
+| 手动触发 | `registerIpc('run', ...)` 注册方法 `run`；宿主管理页「运行一次」经 `plugin:isolated:invoke` 调用（`plugin:<id>:<method>` 只用于官方 in-process 插件） | 注册 agent 工具 / 命令 / UI 动作 |
+| 工具（模型可调用） | ❌ 第三方 v1 **无模型可调用工具贡献面**；工具只能由宿主/官方插件提供（MCP/http 后续受控开放） | `ctx.tools.register(defineTool)`（受限 JSON Schema 参数 + 结构化输出） |
 | 技能（SKILL.md） | OpenClaw 技能目录（宿主同步）；第三方插件 v1 无技能贡献面 | `skill/` + `SKILL.md` 随 bundle，或 `skills add` |
 | 外部集成 | ❌ v1 无 http/dialog/MCP | ✅ MCP 配置 bundle（`@deepseek-ai/dsh-mcp-client`）、shell/网络服务 |
 
-**结论**：首批插件按「**skill-first → core + 两壳**」推进。先只出 `skill/`（SKILL.md + 脚本），不依赖任何宿主 API 就能验证价值；有效果后再加 Umi 壳（config / jobs / openclaw / notifications / kv）与 DSH 壳（config / tools / skills / client）。UI、MCP、外部网络等宿主专属能力留给后续插件。
+**结论**：首批插件按「**skill-first → core + 两壳**」推进。先只出 `skill/`（SKILL.md + 脚本），不依赖任何宿主 API 就能验证价值；有效果后再加 Umi 壳（config / jobs / openclaw / notifications / kv / db / secrets）与 DSH 壳（config / tools / skills / client）。UI、MCP、外部网络等宿主专属能力留给后续插件。
 
 ---
 
 ## 安装与使用
 
+> 当前仓库只有文档；以下命令依赖尚未落地的脚手架，先按“契约”阅读，脚手架随首个插件实现。Umi 侧打包还依赖 umi-claw 源码里的 CLI（见下）。
+
 ### 装到 Umi Claw（5.0+）
 
 ```powershell
-# 1) 从 contracts 生成 dist/umi（plugin.json + main.js + core）
+# 0) 位置与目录（UMI_CLAW_ROOT 指向 umi-claw 源码；$pluginRoot 是本仓库）
+$claw = $env:UMI_CLAW_ROOT
+$pluginRoot = (Get-Location).Path
+New-Item -ItemType Directory -Force "$pluginRoot\data\keys", "$pluginRoot\release" | Out-Null
+
+# 1) 从 contracts 生成 dist/umi（脚手架落地后）
 npm run build -- --host umi
 
-# 2) 打包 + 自签（UMI_CLAW_ROOT 指向 umi-claw 源码）
-node "$env:UMI_CLAW_ROOT/scripts/umi-plugin.mjs" keygen --out data/keys/dev-key.json
-node "$env:UMI_CLAW_ROOT/scripts/umi-plugin.mjs" pack `
-  --source dist/umi --out release/<id>-<version>.umi-plugin `
-  --key-file data/keys/dev-key.json --include-public-key
+# 2) 必须 cd 到 umi-claw 并给绝对路径：CLI 的 resolve('data/tmp')、resolve('electron/main/services/pluginPackage.ts')
+#    都按 process.cwd() 解析，--source/--out/--key-file 也必须绝对（否则会落到 umi-claw 的 dist/release）
+Push-Location $claw
+try {
+  node scripts/umi-plugin.mjs keygen --out "$pluginRoot\data\keys\dev-key.json"
+  node scripts/umi-plugin.mjs pack `
+    --source "$pluginRoot\dist\umi" --out "$pluginRoot\release\<id>-<version>.umi-plugin" `
+    --key-file "$pluginRoot\data\keys\dev-key.json" --include-public-key
+  node scripts/umi-plugin.mjs verify --file "$pluginRoot\release\<id>-<version>.umi-plugin" --allow-self-signed
+} finally { Pop-Location }
 
 # 3) 宿主：插件管理 → 第三方插件 → 选择安装包 → 核对指纹并勾选 TOFU → 安装
 # 4) 授权（manifest 申请的服务）→ 启用 → 「运行一次」验证
@@ -112,7 +125,8 @@ node "$env:UMI_CLAW_ROOT/scripts/umi-plugin.mjs" pack `
 
 - 自签包首次安装会展示指纹并要求确认（TOFU）；同 keyId 换指纹或换 keyId 会被拒绝。
 - 未授权时服务调用返回 `PLUGIN_PERMISSION_DENIED`，插件必须降级提示。
-- 「删除全部数据」不会碰第三方数据目录；卸载默认保留数据。
+- 卸载默认保留数据（`keepData=true`）；`keepData=false` 删除第三方 `plugin-data/<id>/`。「删除全部数据」是否覆盖第三方数据根当前**未实现**（PLAN-5.0 已登记为待补），不要对外承诺。
+- 已知限制：含空格的数据目录 / Windows 用户名下，第三方隔离插件会以 `PLUGIN_PERMISSION_CONFIG_INVALID` 拒绝启动（NODE_OPTIONS 无法表达含空格路径）。
 
 ### 装到 DeepSeek Harness（DSH）
 
@@ -132,9 +146,9 @@ dsh plugin --profile web remove <包名>
 
 - **UI**：插件页 → 添加插件 → 输入包名 / Git 地址 / 压缩包 / 本地目录 → 安装 → 在 bundle 详情里启用行（或只启用某一行）。
 - **Agent 工具**：`plugin_manager` 的 `install_bundle`（`target` 为包目录/包名），或使用插件市场索引。
-- 安装/启停由插件管理器写入 profile 的 `package.json` 与 `cordis.patch.yml`；**不要手改这两个文件**。启停通常配合 HMR 约 1 秒生效，替换已安装包需要重启加载新模块。
-- **启动是全有或全无**：一个插件加载失败会阻断整个 DSH 进程；排障时先停用可疑 bundle（市场插件通常带救援页）。
-- `engines.dsh` 声明支持的 DSH 版本线；安装与 profile 启动会拒绝不满足范围的 bundle。git 源码安装可能触发 `prepare`，pnpm 默认拦截构建脚本，用户显式 `allowBuilds` 等于允许该包代码在安装时执行且不在任何沙箱内——优先发预构建 npm / Release `.tgz`。
+- 安装/启停由插件管理器写入 profile 的 `package.json` 与 `cordis.patch.yml`；**不要手改这两个文件**。启停通常秒级生效（文件编辑可能 ~2s），替换已安装包需要重启加载新模块。
+- **启动失败不是全有或全无**：Required 行或根配置/profile patch 失败才终止启动；普通（optional）插件行 import/apply/配置失败只记 warning 并跳过（`skippedBundles`/`warnings`）。排障先停用可疑 bundle；profile 起不来可用 `dsh rescue --from-default-profile <name>` 恢复。
+- `engines.dsh` 声明支持的 DSH 版本线；**安装期会拒绝**不满足范围的 bundle，**启动期跳过并禁用**不兼容 bundle（不是整进程拒绝）。git 源码安装可能触发 `prepare`，pnpm 默认拦截构建脚本，用户显式 `allowBuilds` 等于允许该包代码在安装时执行且不在任何沙箱内——优先发预构建 npm / Release `.tgz`。
 - 开发期也可以不打包：`dsh web --patch ./cordis.patch.yml`（patch 里插件行用绝对路径），但正式分发仍走 bundle。
 
 ---
@@ -151,14 +165,14 @@ dsh plugin --profile web remove <包名>
 ## 仓库结构
 
 ```text
-umi_plugin/
+umi_plugin/                  # 当前只有文档；以下为规划结构（随首个插件落地）
 ├── README.md
 ├── AGENTS.md               # 本仓库唯一的开发/协作规范（写代码前必读）
-├── package.json            # 仓库级脚本（随首个插件落地）
-├── scripts/                # check / test / pack
-├── packages/               # 每个插件一个包（一份 core + 两个壳 + 两套产物）
-├── test/                   # 仓库级一致性契约
-└── docs/                   # 跨插件规范与调研（不新增计划文档，先问）
+├── package.json            # 仓库级脚本（规划）
+├── scripts/                # check / test / pack（规划）
+├── packages/               # 每个插件一个包（一份 core + 两个壳 + 两套产物，规划）
+├── test/                   # 仓库级一致性契约（规划）
+└── docs/                   # 跨插件规范与调研（规划；不新增计划文档，先问）
 ```
 
 ---
@@ -166,11 +180,11 @@ umi_plugin/
 ## 开发
 
 ```powershell
-npm run check     # 双清单一致性 / 双宿主入口 / patch / locale / icon / 包格式
+npm run check     # 中立 manifest → 两套清单一致性 / 双宿主入口 / patch / locale / icon / 包格式
 npm test          # core 单测 + 宿主契约测试
 ```
 
-> 仓库当前处于文档阶段；以上脚本随首个插件一起落地。规则、目录、验收边界见 [AGENTS.md](AGENTS.md)。
+> 仓库当前只有文档；以上脚本随首个插件一起落地，落地前不可执行。规则、目录、验收边界见 [AGENTS.md](AGENTS.md)。
 
 ---
 
@@ -186,7 +200,7 @@ npm test          # core 单测 + 宿主契约测试
 
 ## 路线图
 
-1. **脚手架**：`npm run check` / `npm test` / `pack:umi`，先把双宿主契约与 CI 立起来。
+1. **脚手架**：`npm run check` / `npm test` / `pack:umi`（`pack:umi` 封装 build+签名，规划），先把双宿主契约与 CI 立起来。
 2. **首个插件**：先出 `skill/`（SKILL.md + 脚本）验证价值，再补 Umi 壳与 DSH 壳，作为双宿主参考样例。
 3. **DSH 专属能力**：UI slot 插件（主题 token + locale）、MCP 配置 bundle、工具/提示词贡献。
 4. **分发**：Umi Claw 签名包（官方/伙伴密钥由发布流水线注入）；DSH 插件市场索引。
@@ -196,7 +210,7 @@ npm test          # core 单测 + 宿主契约测试
 
 ## 生态调研（2026-11，DeepSeek Harness）
 
-> 目的：决定本仓库的插件形态与首批插件。方法：读 DSH 官方开发文档（`docs/user/develop/*`、`docs/user/guide/plugin-market.md`）+ **两组独立调研**：第一组 17 个插件仓库、第二组 18 个插件仓库 + 1 个纯 MCP server 参照（两组均逐个读 README/manifest，并集 20+ 个可装插件，含 monorepo 子插件）+ 目录/索引交叉验证。
+> 目的：决定本仓库的插件形态与首批插件。方法：读 DSH 官方开发文档（`docs/user/develop/*`、`docs/user/guide/plugin-market.md`）+ **两组分别完成、交叉去重**的调研：第一组 17 个插件仓库、第二组 18 个插件仓库 + 1 个纯 MCP server 参照（两组均逐个读 README/manifest，并集 20+ 个可装插件，含 monorepo 子插件）+ 目录/索引交叉验证。
 > 反例：6 个「目录仓库」里 3 个只是索引（不产出可装 bundle）；导购站线索中 8 个候选仓库在 GitHub 404——不能按列表描述写结论，必须逐条打 README。
 
 ### 插件往哪条缝插（DSH 没有“插件类型”枚举）
@@ -237,12 +251,12 @@ npm test          # core 单测 + 宿主契约测试
 | 20 | [dsh-free-search](https://github.com/DDDMUC/dsh-free-search) | Search Provider | 免 DeepSeek 官方 key 的多引擎搜索 provider；网页设置页切换引擎、一键测试、自动回退 |
 | 21 | [dsh-wallpaper-engine](https://github.com/elysia395/dsh-wallpaper-engine) | UI/主题 | 把本机 Wallpaper Engine 的场景/Web/视频壁纸带进界面，配液态玻璃/字体/吉祥物预设；不注册工具、不增 token |
 | 22 | [dsh-model-router](https://github.com/Alice-Marx/dsh-model-router) | 路由/工作区 | 任务→可审阅执行计划，选择模型或原生 CLI 工具；Bot 工作区支持多 Bot 委派、私有文件与远程电脑 |
-| 23 | [dsh-vision-router](https://github.com/ysr666/dsh-vision-router) | 视觉路由 | 保留原聊天模型，点 `👁 Vision` 后粘贴图片自动路由到视觉后端；内置免 key 云端回退 |
-| 24 | [dsh-cost-meter](https://github.com/Han-1413141/dsh-cost-meter) | 计费 | 按会话/模型/调用统计成本与 token；余额/订阅配额/预算同屏；多供应商定价、峰谷价与告警 |
+| 23 | [dsh-vision-router](https://github.com/ysr666/dsh-vision-router) | 视觉路由 | 保留原聊天模型，点 `👁 Vision` 后粘贴图片自动路由到视觉后端；内置免 key 云端回退（注意：**图片可能发往第三方云，需评估数据出境**） |
+| 24 | [dsh-cost-meter](https://github.com/Han-1413141/dsh-cost-meter) | 计费 | 按会话/模型/调用统计成本与 token；余额/订阅配额/预算同屏；多供应商定价、峰谷价与告警（**补充核实：不在两组报告正文**） |
 
-> 另还有 `dsh-im`（Matrix/微信接入）、`dsh-TUI`（终端 UI）、`DSH-Spicy`（本机生图/生视频）等类型，说明生态已覆盖“终端、IM、本地媒体”多种入口。
+> 另还有 `dsh-im`（9 通道 IM：飞书/微信/钉钉/企微/QQ/Slack/Telegram/Discord/WhatsApp，**无 Matrix**）、`dsh-TUI`（终端 UI）、`DSH-Spicy`（本机生图/生视频，**成人向 NSFW 内容**）等类型，说明生态已覆盖“终端、IM、本地媒体”多种入口。
 
-### 跨宿主互操作：三层共享、四层分叉
+### 跨宿主互操作：三层共享、多类分叉（细分见下表）
 
 > 来自第二组 18 个插件仓库 + 1 个纯 MCP server 的对照。结论：**可以双宿主，但不要追求同一个包/同一个二进制**。
 
@@ -254,17 +268,17 @@ npm test          # core 单测 + 宿主契约测试
 由此得到 8 条落地建议：
 
 1. **先做 skill-only 版本**：`SKILL.md` + `scripts/` + `references/`，不需要任何宿主 API；验证价值后再加两个壳（genui / modlens / approval-llm 都是这种交付形态）。
-2. **工具只写一遍 MCP server**：DSH 用 `@deepseek-ai/dsh-mcp-client` 或 `dsh-mcp-manager`；Umi 走 OpenClaw `mcp.servers`，若 5.0 要支持“插件自带 MCP”，应新增受控的 `mcp.registerServer`，不要开放 `child_process`。
+2. **工具只写一遍 MCP server**：DSH 用 `@deepseek-ai/dsh-mcp-client` 或 `dsh-mcp-manager`；Umi 走 OpenClaw `mcp.servers`，后续版本若要支持“插件自带 MCP”，应新增受控的 `mcp.registerServer`，不要开放 `child_process`。
 3. **Provider 类统一为本地 OpenAI 兼容网关**：`/v1/models` + `/v1/chat/completions`，把鉴权/重试/fallback/usage 收敛在网关；两端只配 `baseURL/key/model`，不把业务逻辑写进宿主类型。
 4. **中立 manifest 生成两套清单**：`contracts/plugin.manifest.json` → Umi `plugin.json` / DSH `package.json` + patch；手写两份必然漂移。
 5. **HostPorts + 能力探测**：core 只依赖注入接口；缺能力时降级关掉对应 feature，而不是抛错。
 6. **UI 明确分叉**：DSH 做富客户端（client 半身 + 命名 slot），Umi 只做设置页/无头；共享 view-model 与 HTTP/SSE 数据，不共享组件。
-7. **权限/签名分叉、能力词表统一**：Umi 走 Ed25519 + keyring/TOFU，DSH 走 npm/GitHub/tarball + 版本 pin + host sandbox；两套信任链不要交叉复用。
+7. **权限/签名分叉、能力词表统一**：Umi 走 Ed25519 + keyring/TOFU，DSH 走 npm/GitHub/tarball + 版本 pin + **工具/审批沙箱**（插件代码本身不在沙箱内）；两套信任链不要交叉复用。
 8. **按宿主线独立发版**：DSH 0.x minor 之间经常不兼容（社区插件有逐版本 pin 矩阵），Umi 走 `apiVersion` + `engines.host`；每条宿主线独立 artifact 与兼容表。
 
 ### 生态给我们的 8 条结论
 
-1. **双半结构是默认形态**：Host 半管数据/工具/路由，浏览器半管 UI；两半生命周期不同（Host 改动要重启，Client 通常刷新页面）。本仓库的 DSH 适配层要按这个结构预留 `client.js`。
+1. **两半结构是默认形态**：Host 半管数据/工具/路由，浏览器半管 UI；两半生命周期不同（Host 改动要重启，Client 通常刷新页面）。本仓库的 DSH 适配层要按这个结构预留 `client.js`。
 2. **注册即 disposer**：DSH 的框架在卸载时自动逆序撤销 `ctx` 上的注册；插件作者不需要写“擦屁股”代码，只需为自建资源用 `ctx.effect()` 返回清理。建议 Umi Claw SDK 也补 `ctx.effect()` 薄封装（宿主改造，登记到 Umi Claw 侧）。
 3. **seam / provider / consumer 三层**：能力先定义抽象缝，插件注册 provider；多 provider 靠 rank/order/显式选择，插件可以“只加入候选、不抢占”。
 4. **工具面要窄**：参数用受限 JSON Schema + `additionalProperties: false`，输出用结构化文档；**“装上 ≠ 会用”**——context7 实测 5,527 次工具调用里只占 0.33%，需要同时提供“何时该用”的引导与使用率观测。
@@ -276,11 +290,11 @@ npm test          # core 单测 + 宿主契约测试
 ### 对 umi_plugin 的结论
 
 1. **形态定死**：一个 host-free `core` + `contracts`（中立 manifest / JSON Schema / 能力词表）+ 两个薄适配壳 + 两套发布物；**不追求同一个包/同一个二进制**。
-2. **skill-first**：首个交付先出 `skill/`（SKILL.md + 脚本），不依赖任何宿主 API；验证有价值后再补 Umi 壳（config/jobs/openclaw/notifications/kv）与 DSH 壳（config/tools/skills/client）。
-3. **复用与分叉边界**：工具只写一遍 MCP server、provider 统一本地 OpenAI 兼容网关、配置 schema 同源；注册、UI、签名/权限、存储、版本线各写。
+2. **skill-first**：首个交付先出 `skill/`（SKILL.md + 脚本），不依赖任何宿主 API；验证有价值后再补 Umi 壳（config/jobs/openclaw/notifications/kv/db/secrets）与 DSH 壳（config/tools/skills/client）。
+3. **复用与分叉边界**：工具只写一遍 MCP server、provider 统一本地 OpenAI 兼容网关、配置 schema 由 JSON Schema 映射到两端；注册、UI、签名/权限、存储、版本线各写。
 4. **HostPorts + 能力探测**：core 只依赖注入接口；缺能力降级关掉 feature，不把宿主类型/路径写进 core。
 5. **分发分级**：Umi Claw 走签名 `.umi-plugin`；DSH 优先 npm/Release `.tgz` 预构建，git 源码安装需要 `allowBuilds`，不作为默认路径。
-6. **兼容闸门**：Umi `engines.host` + DSH `engines.dsh` 都在安装期拒绝不兼容；按宿主线独立发版（DSH 0.x minor 之间常不兼容，peerDeps 必须单实例）。
+6. **兼容闸门**：Umi `engines.host` 在安装期拒绝不兼容；DSH `engines.dsh` 在**安装期拒绝**、**启动期跳过并禁用**不兼容 bundle；按宿主线独立发版（DSH 0.x minor 之间常不兼容，peerDeps 必须单实例）。
 7. **安全边界不照抄**：Umi 保留 `utilityProcess` + `SIGNATURE` + 权限 broker；DSH 侧明确“进程内可信、工具审批不沙箱化插件代码”；两套信任链不交叉复用。
 8. **UI 与 patch 层**：DSH 只给命名插槽 + 只读投影（学 namecards/spotlight），Umi 保持无第三方 UI；不把 profile + 多层 patch 搬进 Umi Claw，保持单一 `plugin.json` + 安装页展示来源/签名者/申请能力。
 9. **数据与密钥**：本地优先、可导出、可版本化；密钥标 `x-secret`，分别落 `ctx.secrets` / DSH credentials，不进 patch、不进日志、不进普通 config。

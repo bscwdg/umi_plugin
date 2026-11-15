@@ -10,11 +10,12 @@
 ## 0. 一分钟上手
 
 ```powershell
-# 仓库当前处于「文档 + 骨架」阶段：脚本随第一个插件落地时补齐。
+# 仓库当前处于「只有文档」阶段：脚手架（package.json/scripts/packages）随第一个插件落地时补齐，
+# 下文命令在脚手架落地前不可执行；README 同口径。
 # 落定后的命令约定（实现时会同步本节为实测口径）：
 npm run check       # 清单一致性 / 双宿主入口 / 包格式静态检查
 npm test            # core 逻辑单测 + 两个宿主的契约测试
-npm run pack:umi    # 生成签名 .umi-plugin（需要 UMI_CLAW_ROOT 指向 umi-claw 源码）
+npm run pack:umi    # 封装 build + umi-claw pack/verify（规划；需要 UMI_CLAW_ROOT 指向 umi-claw 源码）
 ```
 
 **开工前必读**：`README.md` → 本文件 → 目标插件的 `README.md` → 对应宿主规范。
@@ -56,7 +57,7 @@ packages/<id>/
 ├── gateway/                  # 可选：本地 OpenAI 兼容网关（provider 类）
 ├── adapters/
 │   ├── umi/                  # CJS：main.js + activate(ctx) + 9 项能力 → HostPorts
-│   └── dsh/                  # ESM：index.js(apply) + client.js + cordis.patch.yml
+│   └── dsh/                  # ESM：index.js(apply) + client.js（cordis.patch.yml 由 tools 生成）
 ├── tools/                    # 生成器：contracts → dist/umi、dist/dsh
 ├── test/                     # fake HostPorts 单测 + 两宿主契约测试
 └── README.md
@@ -66,7 +67,8 @@ packages/<id>/
 
 ```text
 dist/umi/   # plugin.json + main.js + core → 打包成 dist/umi/<id>-<version>.umi-plugin（签名）
-dist/dsh/   # package.json(type module) + index.js + client.js + cordis.patch.yml + locale/icon + core
+dist/dsh/   # package.json(type module，含 exports/files/dsh.bundle.patch/dsh.client)
+            # + index.js + client.js + cordis.patch.yml + locale/icon + core
             # → npm pack / install_bundle
 ```
 
@@ -76,8 +78,8 @@ dist/dsh/   # package.json(type module) + index.js + client.js + cordis.patch.ym
 2. **中立 manifest 是唯一真源**：`contracts/plugin.manifest.json` 生成 Umi `plugin.json` 与 DSH `package.json` / `cordis.patch.yml`；**禁止手写两份清单**（必然漂移）。
 3. **两个产物分开发布**：Umi 只装 `dist/umi`，DSH 只装 `dist/dsh`；不要把 DSH 的 `package.json`/`index.js` 混进 `.umi-plugin`，也不要把 `main.js` 混进 npm 包。
 4. **四者 id 一致**：`contracts/plugin.manifest.json` 的 id = `plugin.json` 的 id = `cordis.patch.yml` 行 id = `package.json` name 后缀；方便用户和宿主在日志/清单里对上号。
-5. **DSH 产物用官方形态**：`dist/dsh/package.json` 为 `type: module` + `main: index.js` + `dsh.bundle.patch` + 可选 `dsh.client`；Umi 产物为 `plugin.json` + CJS `main.js`。两边各按自己的规范，不互相迁就。
-6. **配置 schema 同源**：JSON Schema 子集 → Umi `configSchema` / DSH `Config`；`x-secret` 字段走 secrets/credentials，不进普通 config。
+5. **DSH 产物用官方形态**：`dist/dsh/package.json` 为 `type: module` + `main: index.js` + `dsh.bundle.patch` + 可选 `dsh.client`；`exports` 至少覆盖 `.`、`./locale/*.json`、`./icon`，有 UI 时加 `./client`（官方 client 半身靠 exports 解析，只有 `files` 不够）。Umi 产物为 `plugin.json` + CJS `main.js`。两边各按自己的规范，不互相迁就。
+6. **配置 schema 要映射**：JSON Schema 子集是契约源；Umi 直接生成 `configSchema`，DSH 的 `Config` 是 **Schemastery**，由生成器显式映射（不能直接同源）；`x-secret` 字段走 secrets/credentials，不进普通 config。
 
 ### 2.2 适配层边界
 
@@ -85,8 +87,8 @@ dist/dsh/   # package.json(type module) + index.js + client.js + cordis.patch.ym
 
 | 位置 | 允许 | 禁止 |
 | --- | --- | --- |
-| `core/**` | 纯 JS、纯函数、显式传参、可单测 | `require('node:fs')`、`electron`、`@deepseek-ai/*`、宿主模块、`process.env`、输出密钥、网络、定时器 |
-| `adapters/umi/**` | `ctx`（`registerIpc`/`jobs`/`services`/`logger`/`onDispose`） | `electron`、`electron/main/**`、其他 adapter 的代码、裸 `node:fs`/`node:child_process`（宿主权限模型会拒）、直接读写数据目录 |
+| `core/**` | 纯 JS、纯函数、显式传参、可单测 | `require('node:fs')`、`electron`、`@deepseek-ai/*`、`@umi/plugin-sdk` 的运行时值、宿主模块、`process.env`、输出密钥、网络、定时器 |
+| `adapters/umi/**` | `ctx`（`registerIpc`/`jobs`/`services`/`logger`/`onDispose`） | `electron`、`electron/main/**`、其他 adapter 的代码、**未声明权限的 `node:fs`**、`node:child_process`（权限模型会拒）、直接读写数据目录 |
 | `adapters/dsh/**` | Cordis `ctx` 服务、`ctx.effect`/`ctx.on`、`Config` | `require('@deepseek-ai/dsh-client-*')`（宿主 Client 包会变）、手改用户 profile 文件、把宿主路径发给模型 |
 | `adapters/dsh/client.js` | React（模块表提供）、`ctx.slots.*`、`--dsw-alias-*` 主题 token、locale 服务 | 第二个 React、CDN/UMD、改 app root、`document.body` 追加节点、读别的插件 DOM、硬编码路由 |
 
@@ -100,7 +102,7 @@ dist/dsh/   # package.json(type module) + index.js + client.js + cordis.patch.ym
 
 **DSH 侧硬规则**：
 
-- `index.js`（`dist/dsh` 内，`type: module`）导出 `apply(ctx, config)`；`inject` 声明可选服务；注册资源一律 `ctx.effect`/`ctx.on` 并返回清理；
+- `index.js`（`dist/dsh` 内，`type: module`）导出 `apply(ctx, config)`；`inject` 声明**所需**服务（Cordis 等待依赖就绪；可选注入是另一种形状）；注册资源一律 `ctx.effect`/`ctx.on` 并返回清理；
 - 配置进 `Config`，用户通过 `cordis.patch.yml` 的 `config` 层修改；不要在代码里藏可调参数；
 - 展示元信息必须齐：`locale` 的 `meta.title`/`meta.description` + 图标；缺失会落到默认插画/包名（属于交付缺陷）；
 - UI 必须走 slot 注册，按宿主主题 token 与组件模式实现；不得 `require` 宿主 Client 包；
@@ -111,19 +113,19 @@ dist/dsh/   # package.json(type module) + index.js + client.js + cordis.patch.ym
 ## 3. 目录与归属
 
 ```text
-umi_plugin/
+umi_plugin/                  # 当前只有文档；以下为规划结构
 ├── README.md
 ├── AGENTS.md
-├── package.json            # 仓库级（private；scripts/devDependencies）
-├── scripts/                # check / test / pack / 发布辅助（零业务逻辑）
-├── packages/               # 每个插件一个包（一份 core + 两个壳 + 两套产物）
+├── package.json            # 仓库级（规划；private；scripts/devDependencies）
+├── scripts/                # check / test / pack / 发布辅助（规划；零业务逻辑）
+├── packages/               # 每个插件一个包（规划；一份 core + 两个壳 + 两套产物）
 │   └── <id>/               # contracts/ core/ skill/ adapters/ tools/ test/
-├── docs/                   # 仅放跨插件规范与调研；不新增计划文档（先问）
-└── test/                   # 仓库级契约测试（跨包一致性）
+├── docs/                   # 仅放跨插件规范与调研（规划；不新增计划文档，先问）
+└── test/                   # 仓库级契约测试（规划；跨包一致性）
 ```
 
 - 插件 id：小写连字符（`^[a-z][a-z0-9-]*$`），禁止宿主保留字（`host`/`plugin`/`system`/`app`/`umi`）。
-- 新增插件必须同时给出：`contracts/plugin.manifest.json`、`core/`、`skill/`（有交付时）、`adapters/umi/main.js`、`adapters/dsh/{index.js,cordis.patch.yml}`、`tools/` 生成器、`README.md`、`test/`；缺一个不算完成。
+- 新增插件必须同时给出：`contracts/plugin.manifest.json`、`core/`、`skill/`（有交付时）、`adapters/umi/main.js`、`adapters/dsh/index.js`（+ 可选 `client.js`）、`tools/` 生成器、`README.md`、`test/`；`cordis.patch.yml` 是生成物，不作为作者交付文件。缺一个不算完成。
 - **不入库**：`node_modules/`、`dist/`、`release/`、`*.umi-plugin`、`*.tgz`、签名私钥/`*.key.json`、`data/`、日志。
 - 不手改生成物：`dist/` 与 `*.umi-plugin`/`*.tgz` 一律由 `tools/` 生成；两份宿主清单也由中立 manifest 生成。
 
@@ -132,7 +134,7 @@ umi_plugin/
 ## 4. 清单、版本与兼容
 
 - Umi Claw（由中立 manifest 生成到 `dist/umi/plugin.json`）：必须带 `apiVersion`（当前 `1`）与 `engines.host`（如 `>=5.0.0 <6.0.0`）；`permissions` 形状按 `PLUGIN-API.md`，未知键 fail-closed。
-- DSH（由中立 manifest 生成到 `dist/dsh/package.json`）：必须带 `dsh.bundle.patch`；建议声明 `dsh.manifestVersion: 1`、`engines.dsh`（SemVer）与 `engines.node`。官方发布文档明确：`engines.dsh`（优先）或锁步的 `@deepseek-ai/dsh-*` peer 范围不满足时，**安装与 profile 启动都会拒绝**该 bundle；没有 `engines.dsh` 时按 peer 检查。prerelease 线要给每条发布线显式锚点，否则会静默排除 `0.1.0-rc.x`。`dsh.manifestVersion` 目前只是声明，读取方不强制校验（以安装的 DSH 版本实测为准）。
+- DSH（由中立 manifest 生成到 `dist/dsh/package.json`）：必须带 `dsh.bundle.patch`；建议声明 `dsh.manifestVersion: 1`、`engines.dsh`（SemVer）与 `engines.node`。官方发布文档明确：`engines.dsh`（优先）或锁步的 `@deepseek-ai/dsh-*` peer 范围不满足时，**安装期拒绝该 bundle、启动期跳过并禁用**（不是整进程拒绝）；没有 `engines.dsh` 时按 peer 检查。prerelease 线要给每条发布线显式锚点，否则会静默排除 `0.1.0-rc.x`。`dsh.manifestVersion` 目前只是声明，读取方不强制校验（以安装的 DSH 版本实测为准）。
 - 版本：语义化版本；**以 `contracts/plugin.manifest.json` 为唯一真源**，生成的两份清单版本必须一致；不兼容的 API/配置变更升 major。
 - 兼容承诺：至少 N/N-1 与 6 个月弃用窗口（与 Umi Claw `PLUGIN-API.md` 对齐）；DSH 侧以 `cordis_inspect_query` 与安装的 DSH 版本为准，不猜 API。
 - 每个插件 `README.md` 必须写：支持的宿主、权限/契约要求、配置项、已知限制、验证方法。
@@ -192,7 +194,9 @@ umi_plugin/
 ```powershell
 npm run check     # 静态一致性：中立 manifest → 两份清单、双入口、patch/locale/icon、包格式
 npm test          # core 单测 + 宿主契约测试
-node --check dist/dsh/index.js dist/umi/main.js dist/dsh/client.js
+# node --check 一次只检查一个文件（多传参只查第一个），逐文件跑：
+Get-ChildItem dist/dsh/index.js, dist/umi/main.js, dist/dsh/client.js -ErrorAction SilentlyContinue |
+  ForEach-Object { node --check $_.FullName }
 ```
 
 Umi Claw 侧真机安装/隔离/权限的完整验收仍在 umi-claw 仓库跑（`test/plugin-install.e2e.mjs` 等）；本仓库只保证包契约与插件逻辑，不重复宿主验收。
@@ -204,20 +208,29 @@ Umi Claw 侧真机安装/隔离/权限的完整验收仍在 umi-claw 仓库跑�
 ### 8.1 Umi Claw（`.umi-plugin`）
 
 ```powershell
+# 0) 位置与目录（UMI_CLAW_ROOT 指向 umi-claw 源码；$pluginRoot 是本仓库）
+$claw = $env:UMI_CLAW_ROOT
+$pluginRoot = (Get-Location).Path
+New-Item -ItemType Directory -Force "$pluginRoot\data\keys", "$pluginRoot\release" | Out-Null
+
 # 1) 从 contracts 生成 dist/umi（plugin.json + main.js + core）
 npm run build -- --host umi
 
-# 2) 打包 + 自签（UMI_CLAW_ROOT 指向 umi-claw 源码仓库）
-node "$env:UMI_CLAW_ROOT/scripts/umi-plugin.mjs" keygen --out data/keys/dev-key.json
-node "$env:UMI_CLAW_ROOT/scripts/umi-plugin.mjs" pack `
-  --source dist/umi --out release/<id>-<version>.umi-plugin `
-  --key-file data/keys/dev-key.json --include-public-key
-node "$env:UMI_CLAW_ROOT/scripts/umi-plugin.mjs" verify --file release/<id>-<version>.umi-plugin --allow-self-signed
+# 2) 到 umi-claw 里跑 CLI：它的 resolve() 依赖 cwd；--source/--out/--key-file 必须绝对路径
+Push-Location $claw
+try {
+  node scripts/umi-plugin.mjs keygen --out "$pluginRoot\data\keys\dev-key.json"
+  node scripts/umi-plugin.mjs pack `
+    --source "$pluginRoot\dist\umi" --out "$pluginRoot\release\<id>-<version>.umi-plugin" `
+    --key-file "$pluginRoot\data\keys\dev-key.json" --include-public-key
+  node scripts/umi-plugin.mjs verify --file "$pluginRoot\release\<id>-<version>.umi-plugin" --allow-self-signed
+} finally { Pop-Location }
 ```
 
-- 源目录是 `dist/umi`：`plugin.json`、`main.js`、`core/**` 会一起进包；`.umi-plugin` 里的文件集由签名精确覆盖。**不要把 `dist/dsh` 或 `adapters/dsh` 混进来。**
+- 源目录是 `dist/umi`，`release/` 是打包输出：`plugin.json`、`main.js`、`core/**` 会一起进包；`.umi-plugin` 里的文件集由签名精确覆盖。**不要把 `dist/dsh` 或 `adapters/dsh` 混进来。**
+- `npm run pack:umi`（规划）封装上面的 build+keygen+pack+verify；手工命令仅用于排障。
 - 私钥只在 `data/keys/`（已忽略），**永不入库、不进包、不进日志**。
-- 发布物：签名包 + `sha256` + 变更说明；首次安装走 self-TOFU，官方/伙伴签名需发布流水线密钥。
+- 发布物：签名包 + 整包 `sha256`（CLI 只输出 per-file sha256，整包用 `Get-FileHash`/`sha256` 另算）+ 变更说明；首次安装走 self-TOFU，官方/伙伴签名需发布流水线密钥。
 
 ### 8.2 DSH（npm 包 / 本地目录）
 
@@ -232,9 +245,9 @@ dsh --profile web --dump-config
 dsh plugin --profile web remove <包名>
 ```
 
-- `dist/dsh/package.json` 的 `files` 必须覆盖：`index.js`、`cordis.patch.yml`、`client.js`（如有）、`locale/*.json`、`icon.svg`、`core/**`（被入口 import 的都要）；**不要把 `main.js`/`plugin.json` 混进 npm 包**；
-- **不要手改用户 profile 的 `package.json` / `cordis.patch.yml`**：安装、启用、停用由插件管理器或 `plugin_manager` 写入；启停配合 HMR 约 1 秒生效，替换已安装包需要重启加载新模块（HMR 不保证）；
-- **启动全有或全无**：一个插件加载失败会阻断整个 DSH 进程；排障先停可疑 bundle；
+- `dist/dsh/package.json` 的 `files` 必须覆盖：`index.js`、`cordis.patch.yml`、`client.js`（如有）、`locale/*.json`、`icon.svg`、`core/**`（被入口 import 的都要）；`exports` 至少覆盖 `.`、`./locale/*.json`、`./icon`，有 UI 时加 `./client` 并声明 `dsh.client`。**不要把 `main.js`/`plugin.json` 混进 npm 包**；
+- **不要手改用户 profile 的 `package.json` / `cordis.patch.yml`**：安装、启用、停用由插件管理器或 `plugin_manager` 写入；启停秒级生效（文件编辑可能 ~2s），替换已安装包需要重启加载新模块（HMR 不保证）；
+- **启动失败不是全有或全无**：Required 行或根配置/profile patch 失败才终止启动；普通（optional）插件行 import/apply/配置失败只记 warning 并跳过（`skippedBundles`/`warnings`）；排障先停可疑 bundle，profile 起不来用 `dsh rescue --from-default-profile <name>`；
 - 分发按供应链分级：npm 预构建 > Release `.tgz` > git 源码。git 源码安装会触发 `prepare`，pnpm 默认拦截构建脚本，用户显式 `allowBuilds` 等于允许该包代码在安装时执行且不在任何沙箱内——默认走预构建，不把 git 源码安装作为推荐路径；
 - 发布物：npm 包（或 Release `.tgz`，源目录 `dist/dsh`）+ 兼容的 DSH 版本范围 + 图标/本地化元信息。
 
@@ -250,14 +263,14 @@ dsh plugin --profile web remove <包名>
 - 一次提交只做一件事；**搬家/重命名与逻辑改动绝不混在一起**。
 - 不提交产物（`dist/`、`*.umi-plugin`、`node_modules/`）、密钥、签名私钥。
 - 提交信息写可验收事实（命令/断言/宿主行为），不写「修复一些问题」。
-- **每个 commit 前必须有独立对抗审查**（§12.1）。
+- **每个 commit 前必须有独立对抗审查**（§11.6）。
 
 ---
 
 ## 10. 禁止清单（违反即回退）
 
 1. 把宿主 API/路径/环境变量混进 `core/**`，或反向从宿主 import 本仓库内部实现。
-2. Umi Claw 侧访问未在 `permissions` 声明的服务，或裸 `fs`/`child_process`/`electron`。
+2. Umi Claw 侧访问未在 `permissions` 声明的服务，或未声明权限的 `fs`、`child_process`、`electron`。
 3. Umi Claw 第三方入口声明 UI/路由/IPC 命名空间（第三方 v1 无 UI，通道只有 `plugin:<id>:*`）。
 4. DSH `client.js` require 宿主 Client 包、改 app root、向 `document.body` 追加节点、读其他插件 DOM。
 5. 手改 `.umi-plugin`、生成的 `dist/`、用户 profile 的 `package.json`/`cordis.patch.yml`（安装/启停必须经插件管理器）。
@@ -272,7 +285,7 @@ dsh plugin --profile web remove <包名>
 
 ## 11. 给 AI 的额外约束
 
-1. **先读再改**：改任一插件前，先读它的 `README.md`、两个 manifest、宿主规范与对应测试。断言就是改动边界。
+1. **先读再改**：改任一插件前，先读它的 `README.md`、中立 manifest 与生成的两份清单、宿主规范与对应测试。断言就是改动边界。
 2. **不猜宿主 API**：Umi Claw 以 `PLUGIN-API.md`/源码为准；DSH 以 `cordis_inspect_query`（Service/Event/Config/Slots）与已安装包的 `lib/types` 为准。查不到就停，不要编。
 3. **不动无关代码**：修 A 不顺手改 B 的格式/命名/注释。
 4. **别把「能跑」当「完成」**：`npm test` 绿不等于宿主验收；Umi Claw 的真机安装/隔离在 umi-claw 仓库跑，DSH 的安装/槽位以真实挂载为准。
@@ -292,14 +305,15 @@ npm run check
 npm test
 # Umi Claw 包（需要 UMI_CLAW_ROOT）
 node "$env:UMI_CLAW_ROOT/scripts/umi-plugin.mjs" verify --file release/<id>-<version>.umi-plugin --allow-self-signed
-# DSH 包静态检查
-node --check dist/dsh/index.js dist/umi/main.js dist/dsh/client.js
+# DSH 包静态检查（node --check 一次只查一个文件，逐文件跑）
+Get-ChildItem dist/dsh/index.js, dist/umi/main.js, dist/dsh/client.js -ErrorAction SilentlyContinue |
+  ForEach-Object { node --check $_.FullName }
 ```
 
 人工检查：
 
 - [ ] 中立 manifest 与生成的两份清单（`dist/umi/plugin.json`、`dist/dsh/package.json`）的 id/name/version/configSchema 一致
-- [ ] `cordis.patch.yml` 行 id/name 与包名一致；`files` 覆盖全部运行时文件
+- [ ] `cordis.patch.yml` 行 id/name 与包名一致；`files` 与 `exports`（含 `./client`）覆盖全部运行时文件
 - [ ] `locale`/`icon` 齐全；`client.js` 只用主题 token、无宿主 Client 包 import
 - [ ] 两份产物没有互相混装（`.umi-plugin` 无 DSH 入口，npm 包无 `main.js`）
 - [ ] 没有密钥/私钥/产物/日志入库；`git status` 干净
@@ -313,4 +327,4 @@ node --check dist/dsh/index.js dist/umi/main.js dist/dsh/client.js
 - DSH 官方文档：<https://github.com/deepseek-ai/deepseek-harness>（“Everything is a Plugin”、MIT、Developer Preview、可能存在破坏性变更）；开发教程 `docs/user/develop/basic/{index,publish,tool,config}.zh.md`；插件索引 `docs/user/guide/plugin-market.zh.md`
 - DSH 插件开发技能：`cordis-plugin-development`（Host / UI / MCP bundle / practices / verification）、`cordis-composition-reference`（patch 方言与可安装包清单）、`dsh-package-manifest`（`dsh` 字段）
 - DSH 安装：Plugin Manager（`@deepseek-ai/dsh-plugin-manager` / `dsh-client-ui-plugin-manager`）、`plugin_manager` 工具、`dsh plugin --profile <p> add|remove`
-- 生态调研摘要（20+ 插件、7 类能力缝、9 条结论、跨宿主共享/分叉矩阵）：见 `README.md` 的「生态调研」一节
+- 生态调研摘要（20+ 插件、7 类能力缝、8 条生态结论 + 9 条落地结论、跨宿主共享/分叉矩阵）：见 `README.md` 的「生态调研」一节

@@ -13,6 +13,7 @@ keys/
 # 日志与系统文件
 *.log
 logs/
+screenshots/
 .DS_Store
 Thumbs.db
 
