@@ -212,6 +212,7 @@ npm test          # core 单测 + 宿主契约测试
 
 > 目的：决定本仓库的插件形态与首批插件。方法：读 DSH 官方开发文档（`docs/user/develop/*`、`docs/user/guide/plugin-market.md`）+ **两组分别完成、交叉去重**的调研：第一组 17 个插件仓库、第二组 18 个插件仓库 + 1 个纯 MCP server 参照（两组均逐个读 README/manifest，并集 20+ 个可装插件，含 monorepo 子插件）+ 目录/索引交叉验证。
 > 反例：6 个「目录仓库」里 3 个只是索引（不产出可装 bundle）；导购站线索中 8 个候选仓库在 GitHub 404——不能按列表描述写结论，必须逐条打 README。
+> 口径：样本按**能力缝**挑，**不按 star 抽样**；24 个插件的表里不记 star。2026-11-16 单独补了一次高 star 快照，见本节末「高 star 快照」。
 
 ### 插件往哪条缝插（DSH 没有“插件类型”枚举）
 
@@ -300,6 +301,43 @@ npm test          # core 单测 + 宿主契约测试
 9. **数据与密钥**：本地优先、可导出、可版本化；密钥标 `x-secret`，分别落 `ctx.secrets` / DSH credentials，不进 patch、不进日志、不进普通 config。
 
 **官方参考**：[DSH 仓库](https://github.com/deepseek-ai/deepseek-harness)（“Everything is a Plugin”）｜[《第一个插件》](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/index.zh.md)｜[《打包与安装插件》](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.zh.md)｜[《插件索引》](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/plugin-market.zh.md)。
+
+### 高 star 快照（2026-11-16 补充）
+
+上面的样本是「按能力缝挑代表」，不是按热度抽样；写作时也没记录 star。补查一次高热仓库，避免读者把 24 个样本误读成「生态主流」。
+
+**口径**：GitHub Search API，三条查询 `topic:dsh-plugin`、`dsh in:name`、`"deepseek harness" plugin in:description`，各按 star 降序取前 100、合并去重，再按名称/描述复核是否真是 DSH 插件/入口/发行版/索引。数字为 2026-11-16 抓取值，会漂移；下表为 ≥5,000 star 的节选（按 star 降序，未做质量筛选）。
+
+| star | 仓库 | 本调研已收 | 形态 / 备注 |
+| ---: | --- | :---: | --- |
+| 75,553 | [Ebony-Vinyl/dsh-our-free-model](https://github.com/Ebony-Vinyl/dsh-our-free-model) | 未收 | Provider：免登录/免 key 接前沿模型；**额度来源与可持续性不可验证，按本仓库信任模型属高风险供应链** |
+| 36,070 | [anywhere-labs/dsh-desktop](https://github.com/anywhere-labs/dsh-desktop) | 未收 | 桌面发行版（内置 dsh-market） |
+| 24,766 | [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) | 部分 | 插件索引；正文仅在能力缝表提过「awesome 目录」；自述「不排名、不代表质量」 |
+| 23,596 | [ccch1mneyyy/dsh-Go](https://github.com/ccch1mneyyy/dsh-Go) | 未收 | 手机本机运行 / 远程遥控入口 |
+| 23,255 | [deepseek-ai/dsh-superagent-prototype](https://github.com/deepseek-ai/dsh-superagent-prototype) | 未收 | 官方 Agent 编排原型（非插件本体） |
+| 19,111 | [dataelement/dsh-desktop](https://github.com/dataelement/dsh-desktop) | 未收 | 桌面发行版（内置 dsh-market） |
+| 12,511 | [dsh-market](https://github.com/dsh-market/dsh-market) | ✅ #1 | Market + UI |
+| 10,429 | [zhu1090093659/dsh-web](https://github.com/zhu1090093659/dsh-web) | 未收 | 插件聚合 / 分发入口 |
+| 8,674 | [kingcharleslzy-ai/dsh-purge](https://github.com/kingcharleslzy-ai/dsh-purge) | 未收 | 社区维护版宿主（兼容 / 状态诊断 / 提示词管理 / 本机备份回滚） |
+| 7,753 | [ccch1mneyyy/dsh-TUI](https://github.com/ccch1mneyyy/dsh-TUI) | 部分 | 终端 UI（正文仅一句带过） |
+| 7,245 | [DeepSeek-Balance-Whale-Widget](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget) | 未收 | UI 挂件（账户余额） |
+| 7,057 | [dsh-wallpaper-engine](https://github.com/elysia395/dsh-wallpaper-engine) | ✅ #21 | UI / 主题 |
+| 7,029 | [dsh-routing-suite](https://github.com/yjh051108/dsh-routing-suite) | 未收 | 模型路由 / 协议标准 |
+| 6,309 | [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet) | 未收 | 桌宠 |
+| 5,840 | [T-Auto/dsh-ops](https://github.com/T-Auto/dsh-ops) | 未收 | 底层操作工具（省 token / 提速） |
+| 5,180 | [omdsh-dev/DSH-better-sidebar](https://github.com/omdsh-dev/DSH-better-sidebar) | 未收 | 侧边栏底座 / 三方页面注册 |
+| 5,134 | [bowenliang123/dsh-context](https://github.com/bowenliang123/dsh-context) | ✅ #18 | 上下文洞察 |
+
+> 3,000–5,000 区间还有 `dsh-infinite-gen-5`（4,296，描述里直接写「求 Star 收藏」）、`dsh-anchored-standard`（3,715）、`dsh-tauri/deepseek-harness-desktop`（3,634）、`DSH-APP/DSHA`（3,440）、`dsh-pet-indesktop`（3,283）、`dsh-deep-whale`（3,113），方向同样是入口 / 皮肤 / 发行版 / 预设。
+
+**覆盖率**：上表 17 个 ≥5,000 star 的 DSH 插件/入口/发行版/索引里，本调研只完整覆盖 3 个（dsh-market、dsh-wallpaper-engine、dsh-context），另有 dsh-TUI 与 awesome 索引仅在正文提及；样本中其余较高的是 `dsh-genui`（1,004）与 `dsh-model-router`（961）。高 star 主要分布在 **provider/免费额度接入**、**入口与发行版**（桌面、手机、TUI、IM）、**UI 层**（主题、挂件、桌宠、侧边栏）、**路由/底层操作/宿主维护**、**索引聚合与官方编排原型**——这些方向本调研都只是点状覆盖。
+
+两条必须带上的 caveat：
+
+1. **star 榜不能当插件清单**：`topic:dsh-plugin` 命中 3 万+ 仓库，前排混入 `morluto/rea`（461k，逆向工程工具）、`open-design`（108k）、`archify`（97k）、`PicGo`（27k）等挂了标签但与 DSH 无关的项目。必须按名称/描述/manifest 逐条复核，star 只能当**曝光度**，不能当质量或安全排序。
+2. **热度 ≠ 可借鉴/安全**：榜首是「无 key 免费用前沿模型」这类高风险 provider；同批抓取里还有描述直接写「求 Star 收藏」的仓库（4,296 star，未进上表）；awesome 索引自己也声明不排名、不背书。高热更说明「免 key 模型、入口、皮肤/挂件」是流量入口，不代表工程形态值得照抄。
+
+**结论不变**：架构结论（host-free `core` + 两个薄壳 + 中立 manifest + skill-first）与热度无关。但要注意取舍：**若按热度选型，首个插件会落在 provider / 入口 / UI，与 skill-first 相反**——选型时把这条作为显式理由写进插件状态，不默认「热 = 该做」。
 
 ---
 
