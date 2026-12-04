@@ -136,7 +136,7 @@ function buildUmi(manifest) {
 }
 
 /** DSH：package.json + cordis.patch.yml + locale/icon，core 以 CJS 子包落盘 */
-function buildDsh(manifest, hosts) {
+function buildDsh(manifest, hosts, toolsContract) {
   const dsh = hosts.dsh
   const outDir = join(distRoot, 'dsh')
   resetDir(outDir)
@@ -149,6 +149,9 @@ function buildDsh(manifest, hosts) {
   writeJson(join(outDir, 'core', 'package.json'), { type: 'commonjs', private: true })
 
   copyDirIfExists(join('skill'), outDir, 'skill')
+
+  // 工具 schema 是中立契约的一部分：适配壳运行期按它注册，不在 JS 里手写第二份
+  writeJson(join(outDir, 'tools.json'), toolsContract)
 
   mkdirSync(join(outDir, 'locale'), { recursive: true })
   writeJson(join(outDir, 'locale', 'zh.json'), dsh.locale.zh)
@@ -166,7 +169,15 @@ function buildDsh(manifest, hosts) {
   ].join('\n')
   writeText(join(outDir, 'cordis.patch.yml'), patch)
 
-  const runtimeFiles = ['index.js', 'cordis.patch.yml', 'core/**', 'locale/*.json', 'icon.svg', 'skill/**']
+  const runtimeFiles = [
+    'index.js',
+    'tools.json',
+    'cordis.patch.yml',
+    'core/**',
+    'locale/*.json',
+    'icon.svg',
+    'skill/**'
+  ]
   const packageJson = {
     name: dsh.packageName,
     version: manifest.version,
@@ -200,13 +211,13 @@ function main() {
   }
   const manifest = readJson('plugin.manifest.json')
   const hosts = readJson('hosts.json')
-  readJson('tools.json') // 提前校验 JSON 合法性，坏文件在这里直接失败
+  const toolsContract = readJson('tools.json') // 提前校验 JSON 合法性，坏文件在这里直接失败
 
   withGenerateLock(() => {
     mkdirSync(distRoot, { recursive: true })
     const results = []
     if (hostFlag === 'all' || hostFlag === 'umi') results.push(buildUmi(manifest))
-    if (hostFlag === 'all' || hostFlag === 'dsh') results.push(buildDsh(manifest, hosts))
+    if (hostFlag === 'all' || hostFlag === 'dsh') results.push(buildDsh(manifest, hosts, toolsContract))
 
     for (const result of results) {
       const files = []

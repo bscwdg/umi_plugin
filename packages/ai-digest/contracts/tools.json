@@ -18,7 +18,7 @@
         "schema": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["ok", "date", "status", "itemCount", "markdown"],
+          "required": ["ok"],
           "properties": {
             "ok": { "type": "boolean" },
             "date": { "type": "string", "description": "本地日期 YYYY-MM-DD（Asia/Shanghai）" },
@@ -26,6 +26,15 @@
             "itemCount": { "type": "integer" },
             "markdown": { "type": "string" },
             "reusedLatest": { "type": "boolean" },
+            "error": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["code", "message"],
+              "properties": {
+                "code": { "type": "string", "description": "稳定错误码，如 PLUGIN_PERMISSION_DENIED / AI_DIGEST_SOURCES_UNAVAILABLE" },
+                "message": { "type": "string" }
+              }
+            },
             "warnings": {
               "type": "array",
               "items": { "type": "string" }
@@ -52,7 +61,16 @@
             "date": { "type": "string" },
             "status": { "type": "string" },
             "itemCount": { "type": "integer" },
-            "markdown": { "type": "string" }
+            "markdown": { "type": "string" },
+            "error": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["code", "message"],
+              "properties": {
+                "code": { "type": "string" },
+                "message": { "type": "string" }
+              }
+            }
           }
         }
       }

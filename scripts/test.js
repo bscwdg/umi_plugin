@@ -11,14 +11,17 @@ const { join } = require('node:path')
 const repoRoot = join(__dirname, '..')
 const patterns = ['packages/*/test/**/*.test.mjs', 'test/**/*.test.mjs']
 
-// 先统一构建一次 dist：node --test 会并行起多个测试进程，
+// 先统一构建一次 dist：node --test 默认会并行起多个测试进程，
 // 让每个进程自己生成会在 Windows 上抢 dist 目录（EPERM/ENOENT）。
 execFileSync(process.execPath, [join(repoRoot, 'packages', 'ai-digest', 'tools', 'generate.js')], {
   cwd: repoRoot,
   stdio: 'inherit'
 })
 
-const result = spawnSync(process.execPath, ['--test', ...patterns], {
+// 跨文件并发必须降到 1：contract.test.mjs 会重跑生成器（resetDir 先清空 dist），
+// 生成器的 wx 锁只互斥写者，读 dist 的测试进程拿不到读锁，并行时会撞 ENOENT。
+// 串行后「重生成」与「读实物」在进程级错开；单文件内部仍由 node:test 自己调度。
+const result = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...patterns], {
   cwd: repoRoot,
   stdio: 'inherit'
 })
