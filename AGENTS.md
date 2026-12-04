@@ -97,7 +97,7 @@ dist/dsh/   # package.json(type module，含 exports/files/dsh.bundle.patch/dsh.
 - 所有注册物返回 disposer 或登记 `onDispose`，停用由宿主 LIFO 清理；
 - `registerIpc(method)` 只允许 `plugin:<id>:<method>` 语义；`method` 不含冒号/空白；手动触发统一用 `run`（宿主管理页「运行一次」约定）；
 - 权限默认拒绝：`plugin.json` 的 `permissions.services` 只申请真正用到的服务；未授权时插件必须降级/提示，不能假设授权成功；
-- 第三方无 UI：用户可见面只有系统通知 + 宿主按 `configSchema` 渲染的设置页 + 日志；
+- Umi 侧第三方默认无 UI（通知 + configSchema 设置页 + 日志）；自签插件可选 `ui/` 同页 UI（宿主 `uiTrust=allowed` 后通过 `umi-plugin://` 加载，全信任，见宿主 `doc/ADR-插件同页UI全信任.md`）；DSH 侧仍走 `client.js`；
 - 错误用 `code` 分支，禁止 `message.includes()`。
 
 **DSH 侧硬规则**：
@@ -271,7 +271,7 @@ dsh plugin --profile web remove <包名>
 
 1. 把宿主 API/路径/环境变量混进 `core/**`，或反向从宿主 import 本仓库内部实现。
 2. Umi Claw 侧访问未在 `permissions` 声明的服务，或未声明权限的 `fs`、`child_process`、`electron`。
-3. Umi Claw 第三方入口声明 UI/路由/IPC 命名空间（第三方 v1 无 UI，通道只有 `plugin:<id>:*`）。
+3. Umi Claw 第三方入口声明宿主 pages/routes/slot（A 例外：自签插件可在 `plugin.json` 声明 `ui`，入口 `ui/index.js` 导出 `mount(container, ctx)`；IPC 仍只有 `plugin:<id>:*`）。
 4. DSH `client.js` require 宿主 Client 包、改 app root、向 `document.body` 追加节点、读其他插件 DOM。
 5. 手改 `.umi-plugin`、生成的 `dist/`、用户 profile 的 `package.json`/`cordis.patch.yml`（安装/启停必须经插件管理器）。
 6. 提交签名私钥、`.umi-plugin`、`node_modules/`、`dist/`、日志、截图。

@@ -36,7 +36,8 @@ Umi Claw（见 `contracts/plugin.manifest.json`，最小申请）：
 - 服务：`db`、`kv`、`notifications`、`http`、`openclaw`，与 capabilities/inject 一一对应；
   未授权的服务缺失时降级（如无 http 明确报权限错误，不造假数据）。
 - HTTP 域名白名单写死：`hn.algolia.com`、`export.arxiv.org`，用户配置里不出现 URL。
-- IPC 通道只有 `plugin:ai-digest:run` / `plugin:ai-digest:latest`，无第三方 UI/路由。
+- IPC 通道只有 `plugin:ai-digest:run` / `plugin:ai-digest:latest` / `plugin:ai-digest:history`。
+- Umi 侧插件页面在 `ui/`：宿主 `uiTrust=allowed` 后通过 `umi-plugin://` 在详情弹窗内加载（全信任同页 UI，见宿主 ADR）；DSH 产物不包含 `ui/`。
 
 DSH（见 `contracts/hosts.json` 与 `contracts/tools.json`）：
 
@@ -93,8 +94,9 @@ dsh --profile <name> --dump-config
 
 环境：Node v24.14.0；Windows + PowerShell；DSH 安装版 dsh-tools 0.2.1-rc.3、Cordis 4.0.5。
 
-- `npm test`：108/108 通过（core 73、生成物契约 6、Umi fake ctx 18、DSH 契约/行为 8、
-  skill 3）；`npm run check` 通过。
+- `npm test`：110/110 通过（core 73、生成物契约 6、Umi fake ctx 20、DSH 契约/行为 8、
+  skill 3）；`npm run check` 通过。新增 history IPC、运行历史表（每次生成一行）、存储恢复与
+  Umi 插件页面（ui/）。
 - DSH 注册器实证：用 asar 内真实 `assertSupportedJsonSchema` 与 `validateJsonSchemaValue`
   校验 dist 适配壳，注册期 schema、成功/降级/拒权三类返回值与 render 形状全部通过。
 - DSH 真机：`dsh plugin --profile ai-digest-verify add ...\dist\dsh` 经插件管理器安装成功，
@@ -102,7 +104,7 @@ dsh --profile <name> --dump-config
   另用真实 Cordis + 真实 ToolRuntime 从 profile 安装位置挂载 bundle，两个工具进入注册表，
   经注册表定义离线调用返回 5 条规则版简报并通过 output schema 强校验。验收后已用
   `dsh plugin remove` 移除（`~/.dsh/profiles/ai-digest-verify` 仅剩空 profile 脚手架）。
-- Umi 打包：`npm run pack:umi` 生成 `release/ai-digest-0.1.0.umi-plugin`，verify `ok: true`，
+- Umi 打包：`npm run pack:umi` 生成 `release/ai-digest-0.2.2.umi-plugin`，verify `ok: true`，
   Ed25519 自签 keyId `self-725f5efcbf041b23`（与上一切片同一把钥，TOFU 不变）。
   整包字节数与 sha256 随每次构建变化，以交付说明和 `release/` 实测为准，不在此处固化。
 - Umi 运行时证据（切片②）：宿主真实 `createChildRuntime` 下 init/activate/invoke/deactivate

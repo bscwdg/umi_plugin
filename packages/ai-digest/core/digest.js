@@ -29,7 +29,9 @@ function recordToData(record, extra = {}) {
   }
   return {
     ok: true,
-    date: record.id,
+    date: record.date ?? record.id,
+    createdAt: record.created_at,
+    trigger: record.trigger,
     status: record.status,
     itemCount: record.item_count,
     markdown: record.markdown,
@@ -158,9 +160,20 @@ async function runDigest(ports, options = {}) {
         if (flaggedTitles.length) warnings.push(`检测并转义了 ${flaggedTitles.length} 处疑似注入内容。`)
         const reply = await ports.model.chat(messages)
         const resolved = resolveMarkdown(reply?.text, finalItems, config)
-        markdown = resolved.markdown
-        markdownSource = resolved.source
-        if (resolved.source === 'rule') warnings.push(resolved.reason)
+        // 模型偶尔会无视语言约束输出整段英文；检测不到足够中文时回落中文规则版，
+        // 至少保证标题/说明是中文，避免用户看到一篇“英文简报”。
+        const cjkCount = (String(resolved.markdown ?? '').match(/[\u4e00-\u9fff]/g) ?? []).length
+        // 中文简报至少要有足够的汉字；纯英文/几乎没有中文才回落，避免英文标题+链接
+        // 让“中文点评”被误判（链接本身会拉高拉丁字符数）。
+        if (resolved.source === 'model' && cjkCount < 20) {
+          warnings.push('模型返回内容缺少中文，已回落中文规则版清单。')
+          markdown = buildRuleMarkdown(finalItems, config, ['模型返回内容不是中文，已回落规则版清单。'])
+          markdownSource = 'rule'
+        } else {
+          markdown = resolved.markdown
+          markdownSource = resolved.source
+          if (resolved.source === 'rule') warnings.push(resolved.reason)
+        }
       } catch (error) {
         const code = error?.code ?? ERROR_CODES.OPERATION_FAILED
         warnings.push(`模型摘要失败（${code}），保留链接并回落规则版清单。`)
@@ -220,6 +233,14 @@ async function finalize(ports, input) {
 
   try {
     await ports.storage.save(record)
+    // 主表每天一行；运行历史表每次一行（可选能力，失败不能阻断推送）
+    if (typeof ports.onDigest === 'function') {
+      try {
+        await ports.onDigest(record)
+      } catch (error) {
+        ports.logger?.warn?.(`运行历史写入失败：${error?.message ?? error}`)
+      }
+    }
   } catch (error) {
     ports.logger?.warn?.(`落库失败，仍继续推送：${error?.message ?? error}`)
     warnings.push('落库失败，本次结果未持久化。')

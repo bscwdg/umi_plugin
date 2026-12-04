@@ -213,10 +213,10 @@ function activateHarness(overrides = {}) {
   return harness
 }
 
-test('activate：注册 run/latest IPC、一个 timeout 调度与 onDispose，方法名合宿主正则', async () => {
+test('activate：注册 run/latest/history IPC、一个 timeout 调度与 onDispose，方法名合宿主正则', async () => {
   const harness = activateHarness({ services: fixtureServices() })
   await flush()
-  assert.deepEqual([...harness.handlers.keys()].sort(), ['latest', 'run'])
+  assert.deepEqual([...harness.handlers.keys()].sort(), ['history', 'latest', 'run'])
   for (const method of harness.handlers.keys()) {
     assert.match(method, /^[A-Za-z][\w.-]*$/)
   }
@@ -259,7 +259,7 @@ test('run：完整链路落 db（migrate+create）、调模型、发通知，记
   ])
   assert.equal(createCall.values.id, today)
   assert.equal(createCall.values.trigger, 'manual')
-  assert.equal(kv.calls.length, 0, 'db 可用时不应碰 kv')
+  assert.equal(kv.data.size, 0, 'db 可用时不应写 kv（读路径会做故障恢复检查）')
 
   const chatCall = openclaw.calls.find((c) => c.method === 'chat')
   assert.ok(chatCall)
@@ -313,6 +313,24 @@ test('latest：无历史回 PLUGIN_NOT_FOUND 信封；run 之后可读回同一�
   assert.equal(latest.date, run.date)
 })
 
+test('history：无数据返回空数组；run 后返回归一化列表并夹紧 limit', async () => {
+  const harness = activateHarness({ services: fixtureServices() })
+  await flush()
+  const empty = await harness.invoke('history')
+  assert.equal(empty.ok, true)
+  assert.deepEqual(empty.items, [])
+
+  const run = await harness.invoke('run')
+  const history = await harness.invoke('history', { limit: 1 })
+  assert.equal(history.ok, true)
+  assert.equal(history.items.length, 1)
+  assert.equal(history.items[0].date, run.date)
+  assert.equal(history.items[0].markdown, run.markdown)
+  assert.ok(Array.isArray(history.items[0].items))
+  // 运行历史优先于“每天一行”的主表
+  assert.equal(history.mode, 'db-runs')
+})
+
 test('db 写入故障：自动降级 kv（日期键+latest 指针），结果照发且 warning 留痕', async () => {
   const db = fakeDbService({ failOn: new Set(['create', 'update']) })
   const kv = fakeKvService()
@@ -331,11 +349,12 @@ test('db 写入故障：自动降级 kv（日期键+latest 指针），结果照
   assert.equal(saved.id, result.date)
   assert.equal(notifications.shown.length, 1)
 
-  // 组合存储已固定在 kv：latest IPC 从 kv 读回，不再问 db.list
+  // 降级后仍要重试高优先级后端：db 的 create 一直失败，但 latest 不能只依赖 kv，
+  // 否则 db 恢复后 kv 故障期记录会消失。这里断言 latest 仍可读，且确实重新问过 db。
   const latest = await harness.invoke('latest')
   assert.equal(latest.ok, true)
   assert.equal(latest.markdown, result.markdown)
-  assert.ok(!db.calls.some((c) => c.method === 'list'))
+  assert.ok(db.calls.some((c) => c.method === 'list' || c.method === 'get'), '应重试 db 读路径')
 })
 
 test('缺 db 服务：kv 直接接管，run/latest 闭环', async () => {

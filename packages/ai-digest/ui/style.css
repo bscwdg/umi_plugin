@@ -1,0 +1,99 @@
+.ai-digest-ui {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  /* 跟随宿主主题 token；旧版 --text/--bg-* 兜底只在非常老的宿主上生效 */
+  color: var(--text-primary, #1f2328);
+  font-family: inherit;
+  font-size: var(--text-sm, 13px);
+  line-height: var(--leading-normal, 1.55);
+  background: transparent;
+}
+
+.ai-digest-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ai-digest-head h2 {
+  margin: 0 0 4px;
+  color: var(--text-primary, #1f2328);
+  font-size: var(--text-lg, 16px);
+}
+
+.ai-digest-head p {
+  margin: 0;
+}
+
+.ai-digest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-digest-item {
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: var(--radius-sm, 8px);
+  padding: 8px 10px;
+  background: var(--bg-surface, var(--bg-elevated, #fff));
+}
+
+.ai-digest-item summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.ai-digest-body pre {
+  margin: 8px 0 0;
+  padding: 10px;
+  overflow: auto;
+  max-height: 320px;
+  color: var(--text-primary, #1f2328);
+  background: var(--bg-base, var(--bg-muted, #f6f8fa));
+  border-radius: var(--radius-xs, 6px);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-xs, 12px);
+  white-space: pre-wrap;
+}
+
+.ai-digest-ui .muted {
+  color: var(--text-secondary, #6b7280);
+}
+
+.ai-digest-ui .error {
+  margin: 0;
+  color: var(--danger, #b42318);
+}
+
+.ai-digest-ui .badge {
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: var(--radius-pill, 999px);
+  padding: 0 6px;
+  color: var(--text-secondary, #6b7280);
+  font-size: var(--text-xs, 11px);
+}
+
+.ai-digest-ui .btn {
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--bg-elevated, #fff);
+  color: var(--text-primary, #1f2328);
+  padding: 4px 10px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.ai-digest-ui .btn.primary {
+  background: var(--accent, #2563eb);
+  border-color: var(--accent, #2563eb);
+  color: var(--text-on-accent, #fff);
+}
+
+.ai-digest-ui .btn[disabled] {
+  opacity: 0.6;
+  cursor: default;
+}

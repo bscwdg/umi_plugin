@@ -14,6 +14,7 @@ const { createCompositeStorage } = require('./core/storage')
 const { ERROR_CODES, HTTP_TIMEOUT_MS, TRIGGER } = require('./core/types')
 
 const TABLE = 'ai_digest'
+const RUN_TABLE = 'ai_digest_runs'
 const KV_DATE_PREFIX = 'digest:'
 const KV_LATEST_KEY = 'latest'
 
@@ -113,6 +114,33 @@ function createDbBackend(service, logger) {
   }
 }
 
+/**
+ * 运行历史：主表 ai_digest 仍按日期幂等（每天一行），这里每次运行追加一行，
+ * 让“查看页面”能显示时间线，而不是永远只有今天。
+ */
+function createRunStore(service, logger) {
+  if (!service || typeof service.create !== 'function' || typeof service.list !== 'function') return null
+  return {
+    async save(record) {
+      const runId = `${record.id}-${record.created_at}-${Math.random().toString(36).slice(2, 6)}`
+      await service.create(RUN_TABLE, {
+        id: runId,
+        date: record.id,
+        created_at: record.created_at,
+        trigger: record.trigger,
+        markdown: record.markdown,
+        payload_json: record.payload_json,
+        item_count: record.item_count,
+        status: record.status
+      })
+      logger.info(`运行历史已写入：${runId}`)
+    },
+    async list(limit) {
+      return service.list(RUN_TABLE, { order: { column: 'created_at', direction: 'desc' }, limit })
+    }
+  }
+}
+
 /** kv 后端：记录 JSON 化存日期键，另存 latest 指针；宿主自动加插件命名空间 */
 function createKvBackend(service) {
   if (!service || typeof service.set !== 'function') return null
@@ -197,6 +225,7 @@ function activate(ctx) {
     logger
   )
 
+  const runStore = createRunStore(services.db, logger)
   const ports = {
     clock,
     logger,
@@ -205,25 +234,52 @@ function activate(ctx) {
     http: createHttpPort(services.http, logger),
     model: createModelPort(services.openclaw),
     storage,
-    notify: createNotifyPort(services.notifications)
+    notify: createNotifyPort(services.notifications),
+    onDigest: async (record) => {
+      if (runStore) await runStore.save(record)
+    }
   }
 
-  // 存储初始化失败不阻断插件：组合存储会逐级降级到内存
-  Promise.resolve(storage.init()).catch((error) => {
+  // 初始化失败不阻断插件：组合存储会逐级降级到内存，并在授权恢复后自愈。
+  // 但仍要保留 promise：latest/history/run 都必须等这次初始化落定，否则刚重启就
+  // 打开详情页会读到空的 DB（activate 不再 fire-and-forget）。
+  const storageReady = Promise.resolve(storage.init()).catch((error) => {
     logger.warn(`存储初始化失败，依赖运行期降级：${error?.message ?? error}`)
   })
 
   // 管理页「运行一次」入口；force 由 payload 显式携带，忽略其它字段
   ctx.registerIpc('run', async (payload) => {
+    await storageReady
     const force = Boolean(payload && payload.force === true)
     return runDigest(ports, { trigger: TRIGGER.MANUAL, force })
   })
   ctx.registerIpc('latest', async () => {
+    await storageReady
     const record = await ports.storage.latest()
     if (!record) {
       return { ok: false, error: { code: ERROR_CODES.NOT_FOUND, message: '还没有生成过简报' } }
     }
     return recordToData(record)
+  })
+  // 历史列表：仅暴露只读归一化结果，不把 db 的原始行/内部字段交给宿主。
+  // 宿主「查看」弹窗的“数据”页签据此展示；limit 由宿主传，夹在 1..30。
+  ctx.registerIpc('history', async (payload) => {
+    await storageReady
+    const rawLimit = payload && typeof payload.limit === 'number' ? payload.limit : 10
+    const limit = Math.max(1, Math.min(30, Math.floor(rawLimit) || 10))
+    // 优先运行历史（每次一行，带时间）；表还没迁移/迁移失败时回退每日主表。
+    if (runStore) {
+      try {
+        const runs = await runStore.list(limit)
+        if (runs.length) {
+          return { ok: true, items: runs.map((row) => recordToData(row)), mode: 'db-runs' }
+        }
+      } catch (error) {
+        logger.warn(`读取运行历史失败，回退每日主表：${error?.message ?? error}`)
+      }
+    }
+    const rows = await ports.storage.list(limit)
+    return { ok: true, items: rows.map((row) => recordToData(row)), mode: ports.storage.mode }
   })
 
   const stopScheduler = startScheduler(ctx, ports, logger)

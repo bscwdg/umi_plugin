@@ -118,7 +118,9 @@ function buildUmi(manifest) {
     activation: manifest.activation,
     defaultEnabled: manifest.defaultEnabled,
     permissions: manifest.permissions,
-    configSchema: manifest.configSchema
+    configSchema: manifest.configSchema,
+    // Umi 插件页面（全信任同页 UI）：DSH 产物不投影该字段
+    ...(manifest.ui ? { ui: manifest.ui } : {})
   }
   writeJson(join(outDir, 'plugin.json'), pluginJson)
 
@@ -128,6 +130,8 @@ function buildUmi(manifest) {
   copyDirIfExists(join('core'), outDir, 'core')
   copyDirIfExists(join('migrations'), outDir, 'migrations')
   copyDirIfExists(join('skill'), outDir, 'skill')
+  // 插件页面只进 Umi 产物，不混进 DSH 包（buildDsh 不拷 ui/）
+  copyDirIfExists(join('ui'), outDir, 'ui')
 
   const readme = readFileSyncSafe('README.md')
   if (readme) cpSync(readme, join(outDir, 'README.md'))

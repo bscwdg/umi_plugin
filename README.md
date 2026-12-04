@@ -95,7 +95,7 @@ dist/dsh/    # package.json + cordis.patch.yml + index.js + client.js + locale/i
 | 通知 | `ctx.services.notifications.show({ title, body })` | 无统一系统通知；用 UI slot/会话提示/宿主事件表达 |
 | 本地持久化 | `ctx.services.kv` / `ctx.services.db`（参数化 CRUD） | 用 inspection 找到的宿主存储服务；不要自建旁路文件 |
 | 配置 | `configSchema` + 宿主设置页；子进程拿到启动时快照（改配置由宿主重启生效） | 插件 `Config` + `cordis.patch.yml` 的 `config` 层；`Config.listConfigs` 可查 |
-| 用户可见 UI | ❌ 第三方 v1 无 UI；只有通知 + 设置页 | ✅ `client.js` 注册 slot（React、主题 token、locale） |
+| 用户可见 UI | 默认无 UI（通知 + 设置页）；自签插件可选 `ui/index.js` 同页 UI（`uiTrust=allowed`，全信任） | ✅ `client.js` 注册 slot（React、主题 token、locale） |
 | 手动触发 | `registerIpc('run', ...)` 注册方法 `run`；宿主管理页「运行一次」经 `plugin:isolated:invoke` 调用（`plugin:<id>:<method>` 只用于官方 in-process 插件） | 注册 agent 工具 / 命令 / UI 动作 |
 | 工具（模型可调用） | ❌ 第三方 v1 **无模型可调用工具贡献面**；工具只能由宿主/官方插件提供（MCP/http 后续受控开放） | `ctx.tools.register(defineTool)`（受限 JSON Schema 参数 + 结构化输出） |
 | 技能（SKILL.md） | OpenClaw 技能目录（宿主同步）；第三方插件 v1 无技能贡献面 | `skill/` + `SKILL.md` 随 bundle，或 `skills add` |

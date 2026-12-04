@@ -27,7 +27,9 @@ function buildRuleMarkdown(items, config, notes = []) {
   } else {
     items.forEach((item, index) => {
       const source = SOURCE_LABEL[item.source] ?? item.source
-      const comment = item.summary ? item.summary : `${source} 今日新内容`
+      // 规则版不把英文摘要原样倒给用户；有中文摘要才用，否则给中文占位说明。
+      const summary = String(item.summary ?? '')
+      const comment = /[\u4e00-\u9fff]/.test(summary) ? summary : `${source} 今日新内容，点击标题查看原文`
       const suffix = config.style === 'detailed' && item.points ? `（${item.points} 分 / ${item.comments} 评）` : ''
       lines.push(`${index + 1}. [${item.title}](${item.url}) — ${comment}（${source}）${suffix}`)
     })

@@ -1,7 +1,7 @@
 {
   "id": "ai-digest",
   "name": "每日 AI 简报",
-  "version": "0.1.0",
+  "version": "0.2.2",
   "apiVersion": 1,
   "engines": {
     "host": ">=5.0.0 <6.0.0",
@@ -10,6 +10,11 @@
   },
   "hosts": ["umi", "dsh"],
   "description": "每天抓取 HN 与 arXiv 的 AI 资讯，用宿主模型生成中文摘要并通过系统通知推送。",
+  "ui": {
+    "apiVersion": 1,
+    "entry": "ui/index.js",
+    "styles": ["ui/style.css"]
+  },
   "capabilities": [
     "host.ipc.v1",
     "host.jobs.v1",
