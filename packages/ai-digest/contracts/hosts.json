@@ -1,0 +1,38 @@
+{
+  "comment": "双宿主能力词表与展示元数据；中立 manifest 引用这里的词，生成器按宿主拆分，避免两份手写清单漂移。",
+  "umi": {
+    "capabilityServiceMap": {
+      "host.db.v1": "db",
+      "host.kv.v1": "kv",
+      "host.notifications.v1": "notifications",
+      "host.http.v1": "http",
+      "host.openclaw.v1": "openclaw"
+    },
+    "surfaceCapabilities": ["host.ipc.v1", "host.jobs.v1"],
+    "httpDomains": ["hn.algolia.com", "export.arxiv.org"]
+  },
+  "dsh": {
+    "packageName": "@local/ai-digest",
+    "rowId": "ai-digest",
+    "manifestVersion": 1,
+    "engines": {
+      "dsh": ">=0.2.1-rc.1 <0.3.0",
+      "node": ">=20"
+    },
+    "inject": ["tools"],
+    "locale": {
+      "zh": {
+        "meta": {
+          "title": "每日 AI 简报",
+          "description": "抓取 Hacker News 与 arXiv 的 AI 资讯，生成中文简报，可由 agent 按需生成或读取。"
+        }
+      },
+      "en": {
+        "meta": {
+          "title": "Daily AI Digest",
+          "description": "Turns Hacker News and arXiv AI items into a Chinese digest that agents can generate or read on demand."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "hits": [
+    {
+      "objectID": "1001",
+      "title": "Open-source model matches closed models on reasoning benchmark",
+      "url": "https://example.com/blog/open-model?utm_source=hn",
+      "points": 320,
+      "num_comments": 88,
+      "created_at_i": 1796344200,
+      "story_text": null
+    },
+    {
+      "objectID": "1002",
+      "title": "New paper scales long-context retrieval to 4M tokens",
+      "url": "https://example.org/reasoning-paper",
+      "points": 150,
+      "num_comments": 40,
+      "created_at_i": 1796320800,
+      "story_text": ""
+    },
+    {
+      "objectID": "1003",
+      "title": "Ask HN: What AI coding tools do you use day to day?",
+      "url": "",
+      "points": 42,
+      "num_comments": 31,
+      "created_at_i": 1796292000,
+      "story_text": "Discussing daily workflows and tradeoffs."
+    },
+    {
+      "objectID": "1005",
+      "title": "Quiet release: smaller embedding model cuts latency in half",
+      "url": "https://example.com/embedding-update",
+      "points": 12,
+      "num_comments": 3,
+      "created_at_i": 1796266800,
+      "story_text": null
+    }
+  ],
+  "nbHits": 4,
+  "page": 0,
+  "nbPages": 1,
+  "hitsPerPage": 50
+}

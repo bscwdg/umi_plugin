@@ -1,0 +1,18 @@
+{
+  "name": "umi-plugin-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "双宿主插件工作区：同一份 host-free core 产出 Umi Claw 与 DeepSeek Harness 两个发布物",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node scripts/check.js",
+    "test": "node scripts/test.js",
+    "build": "node packages/ai-digest/tools/generate.js",
+    "build:umi": "node packages/ai-digest/tools/generate.js --host umi",
+    "build:dsh": "node packages/ai-digest/tools/generate.js --host dsh",
+    "pack:umi": "node scripts/pack-umi.js"
+  }
+}

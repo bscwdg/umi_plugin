@@ -1,0 +1,61 @@
+{
+  "comment": "DSH 工具契约（JSON Schema）；DSH 适配层的 output.render 是代码不能进 JSON，由适配层按这里的 output.schema 配对。",
+  "tools": [
+    {
+      "name": "ai_digest_run",
+      "description": "生成今天的每日 AI 简报（抓取 Hacker News 与 arXiv，归一化打分后输出中文 Markdown）。默认幂等：当天已有非空结果时直接返回缓存；force=true 强制重跑。无网络或数据源不可用时返回上次结果或明确的降级/错误信封，不抛异常。",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "force": {
+            "type": "boolean",
+            "description": "true 时忽略当天缓存强制重新生成；默认 false。"
+          }
+        }
+      },
+      "output": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ok", "date", "status", "itemCount", "markdown"],
+          "properties": {
+            "ok": { "type": "boolean" },
+            "date": { "type": "string", "description": "本地日期 YYYY-MM-DD（Asia/Shanghai）" },
+            "status": { "type": "string", "enum": ["ok", "degraded", "empty"] },
+            "itemCount": { "type": "integer" },
+            "markdown": { "type": "string" },
+            "reusedLatest": { "type": "boolean" },
+            "warnings": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "ai_digest_latest",
+      "description": "读取最近一次已生成的每日 AI 简报（不触发抓取）。没有历史时返回 ok:false 与 NOT_FOUND 语义的错误信封。",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "output": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ok"],
+          "properties": {
+            "ok": { "type": "boolean" },
+            "date": { "type": "string" },
+            "status": { "type": "string" },
+            "itemCount": { "type": "integer" },
+            "markdown": { "type": "string" }
+          }
+        }
+      }
+    }
+  ]
+}
