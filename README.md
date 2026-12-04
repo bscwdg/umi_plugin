@@ -34,6 +34,18 @@
 
 ---
 
+## 宿主契约（Umi Claw，本地快照）
+
+Umi Claw 侧的插件契约在宿主仓库 `umi-claw`，本仓库留了一份只读快照，写 Umi 适配层时先看这里：
+
+- [docs/umi-claw/PLUGIN-API.md](docs/umi-claw/PLUGIN-API.md)——插件 API 契约：manifest / `ctx` / 权限 / 包格式 / 校验点
+- [docs/umi-claw/PLUGIN-DEV-GUIDE.md](docs/umi-claw/PLUGIN-DEV-GUIDE.md)——自签自用插件开发规范：构建 / 打包 / 签名 / 安装 / 验收
+- 快照来源（源 commit、日期、sha256）与更新步骤见 [docs/umi-claw/README.md](docs/umi-claw/README.md)。
+
+**冲突以宿主仓库为准**；宿主规范变更后先同步快照，再按快照改适配层。
+
+---
+
 ## 架构：一份 core，两个适配壳，两套发布物
 
 > 调研结论很直接：可共享的是「领域逻辑 / SKILL.md / MCP / OpenAI 兼容网关 / 配置 schema 源」；必须分叉的是「包格式、入口与生命周期、能力访问、工具注册、UI、权限与签名、存储、版本线」。**不要把同一个包同时塞进两个宿主**，也不要把一边的假设带进另一边。
@@ -172,7 +184,7 @@ umi_plugin/                  # 当前只有文档；以下为规划结构（随�
 ├── scripts/                # check / test / pack（规划）
 ├── packages/               # 每个插件一个包（一份 core + 两个壳 + 两套产物，规划）
 ├── test/                   # 仓库级一致性契约（规划）
-└── docs/                   # 跨插件规范与调研（规划；不新增计划文档，先问）
+└── docs/                   # 跨插件规范与调研；docs/umi-claw/ 为宿主契约快照（不新增计划文档，先问）
 ```
 
 ---

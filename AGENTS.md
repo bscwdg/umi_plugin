@@ -2,7 +2,7 @@
 
 > 版本：v1（2026-11-15）｜适用分支：`main`
 > 性质：**本仓库唯一的 AI/人类协作规范**。`README.md` 讲「是什么、怎么用」，本文件讲「怎么写、怎么验收」。
-> 上位契约：宿主规范优先——Umi Claw 见其仓库 `AGENTS.md` / `doc/PLUGIN-API.md`；DeepSeek Harness（DSH）见其 `cordis-plugin-development` 技能与 `cordis-composition-reference`。本文件与宿主规范冲突时，**宿主规范优先**，并回来修本文件。
+> 上位契约：宿主规范优先——Umi Claw 见其仓库 `AGENTS.md` 与本仓库 `docs/umi-claw/PLUGIN-API.md` / `docs/umi-claw/PLUGIN-DEV-GUIDE.md`（宿主 `doc/` 的只读快照，同步口径见 `docs/umi-claw/README.md`）；DeepSeek Harness（DSH）见其 `cordis-plugin-development` 技能与 `cordis-composition-reference`。本文件与宿主规范冲突时，**宿主规范优先**，并回来修本文件。
 > 原则：每条规则写清「为什么」和「怎么校验」；**没有校验方法的条款不写进来**。
 
 ---
@@ -323,7 +323,7 @@ Get-ChildItem dist/dsh/index.js, dist/umi/main.js, dist/dsh/client.js -ErrorActi
 
 ## 13. 参考
 
-- Umi Claw 插件契约：`umi-claw/doc/PLUGIN-API.md`、`umi-claw/doc/PLAN-5.0-EXTENSIBILITY.md`、`umi-claw/AGENTS.md`
+- Umi Claw 插件契约：本仓库 `docs/umi-claw/PLUGIN-API.md` + `docs/umi-claw/PLUGIN-DEV-GUIDE.md`（宿主快照，同步口径见 `docs/umi-claw/README.md`）；上游 `umi-claw/doc/PLUGIN-API.md`、`umi-claw/doc/PLAN-5.0-EXTENSIBILITY.md`、`umi-claw/AGENTS.md`
 - DSH 官方文档：<https://github.com/deepseek-ai/deepseek-harness>（“Everything is a Plugin”、MIT、Developer Preview、可能存在破坏性变更）；开发教程 `docs/user/develop/basic/{index,publish,tool,config}.zh.md`；插件索引 `docs/user/guide/plugin-market.zh.md`
 - DSH 插件开发技能：`cordis-plugin-development`（Host / UI / MCP bundle / practices / verification）、`cordis-composition-reference`（patch 方言与可安装包清单）、`dsh-package-manifest`（`dsh` 字段）
 - DSH 安装：Plugin Manager（`@deepseek-ai/dsh-plugin-manager` / `dsh-client-ui-plugin-manager`）、`plugin_manager` 工具、`dsh plugin --profile <p> add|remove`
