@@ -4,9 +4,10 @@
 // 所有假端口都显式记录调用，断言「调了几次、降级走哪条链」才有据可查。
 
 import { createRequire } from 'node:module'
-import { readFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
 
 const require = createRequire(import.meta.url)
 const here = dirname(fileURLToPath(import.meta.url))
@@ -23,6 +24,30 @@ export function loadFixture(name) {
 /** core 是 CJS，测试是 ESM：统一从这里 require，路径只维护一次 */
 export function core(modulePath) {
   return require(join(here, '..', 'packages', 'ai-digest', 'core', modulePath))
+}
+
+const pkgRoot = join(here, '..', 'packages', 'ai-digest')
+let generatedEnsured = false
+
+/**
+ * 保证 dist 与当前源码同步：marker 齐全就跳过，缺任一文件才跑生成器。
+ * node --test 并行跑多个测试文件时，靠 marker + 生成器自带的跨进程锁避免重复重建 dist。
+ */
+export function ensureGenerated() {
+  if (generatedEnsured) return
+  const markers = [
+    join(pkgRoot, 'dist', 'umi', 'plugin.json'),
+    join(pkgRoot, 'dist', 'umi', 'main.js'),
+    join(pkgRoot, 'dist', 'dsh', 'package.json'),
+    join(pkgRoot, 'dist', 'dsh', 'core', 'digest.js')
+  ]
+  if (!markers.every(existsSync)) {
+    execFileSync(process.execPath, [join(pkgRoot, 'tools', 'generate.js')], {
+      cwd: join(here, '..'),
+      stdio: 'pipe'
+    })
+  }
+  generatedEnsured = true
 }
 
 /** 假时钟：sleep 记录延迟但立即兑现，测试不真等；now 可手动推进 */

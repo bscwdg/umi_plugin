@@ -7,12 +7,68 @@
 
 'use strict'
 
-const { cpSync, existsSync, mkdirSync, rmSync, writeFileSync, readFileSync, readdirSync } = require('node:fs')
+const {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+  readdirSync,
+  openSync,
+  closeSync,
+  statSync
+} = require('node:fs')
 const { join, dirname } = require('node:path')
 
 const packageRoot = join(__dirname, '..')
 const contractsDir = join(packageRoot, 'contracts')
 const distRoot = join(packageRoot, 'dist')
+const LOCK_FILE = join(distRoot, '.generate.lock')
+const LOCK_STALE_MS = 30000
+const LOCK_WAIT_MS = 15000
+
+/** 零依赖短睡眠：Atomics.wait 不引入定时器依赖，构建工具在主线程短暂等待可接受 */
+function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
+/**
+ * 跨进程互斥：node --test 会并行起多个测试进程，各自触发生成时，
+ * Windows 上 rmSync 与并发读撞在一起会 EPERM/ENOENT。锁文件用 wx 独占创建，
+ * 崩溃残留锁按 mtime 陈旧阈值接管。
+ */
+function withGenerateLock(run) {
+  mkdirSync(distRoot, { recursive: true })
+  const startedAt = Date.now()
+  let handle
+  for (;;) {
+    try {
+      handle = openSync(LOCK_FILE, 'wx')
+      break
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error
+      let stale = false
+      try {
+        stale = Date.now() - statSync(LOCK_FILE).mtimeMs > LOCK_STALE_MS
+      } catch {
+        stale = true
+      }
+      if (stale) {
+        rmSync(LOCK_FILE, { force: true })
+        continue
+      }
+      if (Date.now() - startedAt > LOCK_WAIT_MS) throw error
+      sleepSync(80)
+    }
+  }
+  try {
+    return run()
+  } finally {
+    closeSync(handle)
+    rmSync(LOCK_FILE, { force: true })
+  }
+}
 
 function readJson(relativePath) {
   return JSON.parse(readFileSync(join(contractsDir, relativePath), 'utf8'))
@@ -146,16 +202,20 @@ function main() {
   const hosts = readJson('hosts.json')
   readJson('tools.json') // 提前校验 JSON 合法性，坏文件在这里直接失败
 
-  mkdirSync(distRoot, { recursive: true })
-  const results = []
-  if (hostFlag === 'all' || hostFlag === 'umi') results.push(buildUmi(manifest))
-  if (hostFlag === 'all' || hostFlag === 'dsh') results.push(buildDsh(manifest, hosts))
+  withGenerateLock(() => {
+    mkdirSync(distRoot, { recursive: true })
+    const results = []
+    if (hostFlag === 'all' || hostFlag === 'umi') results.push(buildUmi(manifest))
+    if (hostFlag === 'all' || hostFlag === 'dsh') results.push(buildDsh(manifest, hosts))
 
-  for (const result of results) {
-    const files = []
-    walk(result.outDir, files)
-    console.log(`[generate] ${result.host} -> ${result.outDir}（${files.length} 个文件，入口 ${result.entryCopied ? '已生成' : '待适配层落地'}）`)
-  }
+    for (const result of results) {
+      const files = []
+      walk(result.outDir, files)
+      console.log(
+        `[generate] ${result.host} -> ${result.outDir}（${files.length} 个文件，入口 ${result.entryCopied ? '已生成' : '待适配层落地'}）`
+      )
+    }
+  })
 }
 
 function walk(dir, out) {

@@ -89,6 +89,35 @@ test('全源失败且无历史：返回 SOURCES_UNAVAILABLE 错误信封 + empty
   assert.equal(ports.notify.shown.length, 0)
 })
 
+test('权限代理拒绝：返回 PERMISSION_DENIED 而不是伪装成源故障，有历史时带最近数据', async () => {
+  const denied = () =>
+    Promise.reject(Object.assign(new Error('网络访问被拒绝'), { code: ERROR_CODES.PERMISSION_DENIED }))
+  const bare = buildPorts({ http: fakeHttp([{ match: /.*/, reply: denied }]) })
+  const result = await runDigest(bare)
+  assert.equal(result.ok, false)
+  assert.equal(result.error.code, ERROR_CODES.PERMISSION_DENIED)
+  assert.equal(result.data, undefined)
+
+  const storage = createMemoryStorage(fakeLogger())
+  await storage.save({
+    id: '2026-12-03',
+    created_at: 1,
+    trigger: 'cron',
+    markdown: 'old',
+    payload_json: '{}',
+    item_count: 1,
+    status: 'ok'
+  })
+  const withHistory = buildPorts({
+    storage,
+    http: fakeHttp([{ match: /.*/, reply: denied }])
+  })
+  const reused = await runDigest(withHistory)
+  assert.equal(reused.ok, false)
+  assert.equal(reused.error.code, ERROR_CODES.PERMISSION_DENIED)
+  assert.equal(reused.data.reusedLatest, true)
+})
+
 test('全源失败但有历史：复用最近一次简报并标注 reusedLatest', async () => {
   const storage = createMemoryStorage(fakeLogger())
   await storage.save({

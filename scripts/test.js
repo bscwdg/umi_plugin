@@ -5,11 +5,18 @@
 
 'use strict'
 
-const { spawnSync } = require('node:child_process')
+const { spawnSync, execFileSync } = require('node:child_process')
 const { join } = require('node:path')
 
 const repoRoot = join(__dirname, '..')
 const patterns = ['packages/*/test/**/*.test.mjs', 'test/**/*.test.mjs']
+
+// 先统一构建一次 dist：node --test 会并行起多个测试进程，
+// 让每个进程自己生成会在 Windows 上抢 dist 目录（EPERM/ENOENT）。
+execFileSync(process.execPath, [join(repoRoot, 'packages', 'ai-digest', 'tools', 'generate.js')], {
+  cwd: repoRoot,
+  stdio: 'inherit'
+})
 
 const result = spawnSync(process.execPath, ['--test', ...patterns], {
   cwd: repoRoot,

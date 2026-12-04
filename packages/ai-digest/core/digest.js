@@ -95,10 +95,12 @@ async function runDigest(ports, options = {}) {
     )
     const rawItems = []
     let failedSources = 0
+    let permissionDenied = false
     fetchResults.forEach((result, index) => {
       const source = sources[index]
       if (!result.ok) {
         failedSources += 1
+        if (result.error?.code === ERROR_CODES.PERMISSION_DENIED) permissionDenied = true
         warnings.push(`数据源 ${source.id} 抓取失败：${result.error?.message ?? result.error}`)
         logger.warn(`数据源 ${source.id} 失败：${result.error?.message ?? result.error}`)
         return
@@ -108,6 +110,15 @@ async function runDigest(ports, options = {}) {
 
     // 4. 全部源失败：优先复用最近一次结果，没有历史则空结果 + 错误码
     if (failedSources === sources.length) {
+      // 权限拒绝必须显式报错，不能伪装成普通网络故障，更不能降级成假数据
+      if (permissionDenied) {
+        const latest = await ports.storage.latest().catch(() => null)
+        return envelopeError(
+          ERROR_CODES.PERMISSION_DENIED,
+          '数据源请求被宿主权限代理拒绝：请在插件管理中授予 http 域名访问权限。',
+          latest ? { data: recordToData(latest, { reusedLatest: true }) } : {}
+        )
+      }
       const latest = await ports.storage.latest().catch(() => null)
       if (latest) {
         warnings.push('全部数据源不可用，返回最近一次简报（数据源暂不可用）。')
