@@ -272,7 +272,17 @@ function activate(ctx) {
       try {
         const runs = await runStore.list(limit)
         if (runs.length) {
-          return { ok: true, items: runs.map((row) => recordToData(row)), mode: 'db-runs' }
+          // 0.2.2 之前的记录只在每日主表；运行历史表上线后不能把旧日期“吃掉”。
+          // 合并两边，按日期去重（同一天有 run 时以 run 为准），再按时间倒序。
+          const runDates = new Set(runs.map((row) => String(row.date ?? row.id).slice(0, 10)))
+          const daily = await ports.storage.list(limit)
+          const legacy = daily
+            .filter((row) => !runDates.has(String(row.id)))
+            .map((row) => recordToData(row))
+          const merged = [...runs.map((row) => recordToData(row)), ...legacy].sort(
+            (a, b) => Number(b.createdAt ?? 0) - Number(a.createdAt ?? 0)
+          )
+          return { ok: true, items: merged.slice(0, limit), mode: 'db-runs' }
         }
       } catch (error) {
         logger.warn(`读取运行历史失败，回退每日主表：${error?.message ?? error}`)

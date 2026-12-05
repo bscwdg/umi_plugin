@@ -27,6 +27,56 @@
   margin: 0;
 }
 
+.ai-digest-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ai-digest-schedule {
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: var(--radius-sm, 8px);
+  padding: 10px;
+  background: var(--bg-surface, var(--bg-elevated, #fff));
+}
+
+.schedule-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.schedule-head h3 {
+  margin: 0;
+  font-size: var(--text-md, 15px);
+}
+
+.schedule-presets,
+.schedule-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.schedule-times {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.schedule-time-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.schedule-time {
+  max-width: 150px;
+}
+
 .ai-digest-list {
   display: flex;
   flex-direction: column;

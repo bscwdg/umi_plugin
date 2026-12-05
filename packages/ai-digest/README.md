@@ -104,7 +104,7 @@ dsh --profile <name> --dump-config
   另用真实 Cordis + 真实 ToolRuntime 从 profile 安装位置挂载 bundle，两个工具进入注册表，
   经注册表定义离线调用返回 5 条规则版简报并通过 output schema 强校验。验收后已用
   `dsh plugin remove` 移除（`~/.dsh/profiles/ai-digest-verify` 仅剩空 profile 脚手架）。
-- Umi 打包：`npm run pack:umi` 生成 `release/ai-digest-0.2.2.umi-plugin`，verify `ok: true`，
+- Umi 打包：`npm run pack:umi` 生成 `release/ai-digest-0.2.4.umi-plugin`，verify `ok: true`，
   Ed25519 自签 keyId `self-725f5efcbf041b23`（与上一切片同一把钥，TOFU 不变）。
   整包字节数与 sha256 随每次构建变化，以交付说明和 `release/` 实测为准，不在此处固化。
 - Umi 运行时证据（切片②）：宿主真实 `createChildRuntime` 下 init/activate/invoke/deactivate

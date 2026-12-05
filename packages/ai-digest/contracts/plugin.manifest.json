@@ -1,7 +1,7 @@
 {
   "id": "ai-digest",
   "name": "每日 AI 简报",
-  "version": "0.2.2",
+  "version": "0.2.4",
   "apiVersion": 1,
   "engines": {
     "host": ">=5.0.0 <6.0.0",
@@ -37,13 +37,15 @@
     "properties": {
       "time": {
         "type": "string",
+        "title": "生成时间",
         "default": "08:30",
         "minLength": 5,
-        "maxLength": 64,
+        "maxLength": 200,
         "description": "本地时间（Asia/Shanghai）HH:mm；多个时间用英文逗号分隔，如 08:30,12:30,19:30"
       },
       "maxItems": {
         "type": "integer",
+        "title": "每次条数",
         "default": 5,
         "minimum": 3,
         "maximum": 8,
@@ -51,17 +53,21 @@
       },
       "includeHN": {
         "type": "boolean",
+        "title": "抓取 Hacker News",
         "default": true,
         "description": "是否抓取 Hacker News（Algolia）"
       },
       "includeArxiv": {
         "type": "boolean",
+        "title": "抓取 arXiv",
         "default": true,
         "description": "是否抓取 arXiv 新投稿"
       },
       "style": {
         "type": "string",
+        "title": "摘要风格",
         "enum": ["brief", "detailed"],
+        "enumNames": ["精简版", "详细版"],
         "default": "brief",
         "description": "摘要风格：brief 精简版 / detailed 详细版"
       }
